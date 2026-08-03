@@ -1,0 +1,669 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap');
+
+.disease-detail-page {
+  min-height: 100vh;
+  background: transparent;
+  position: relative;
+  overflow: hidden;
+  padding: 16px;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.disease-detail-content {
+  transition: filter 240ms ease, opacity 240ms ease;
+}
+
+.disease-detail-content--blurred {
+  filter: blur(6px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.disease-detail-header {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: 40px;
+  box-sizing: border-box;
+}
+
+.disease-detail-title-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.disease-detail-back-button {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s;
+  margin-top: 2px;
+}
+
+.disease-detail-back-button:hover {
+  opacity: 0.8;
+}
+
+.disease-detail-back-button:active {
+  opacity: 0.5;
+}
+
+.disease-detail-back-button svg {
+  width: 100%;
+  height: 100%;
+}
+
+.disease-detail-title {
+  flex: 1;
+  min-width: 0;
+  color: #FFF;
+  text-align: left;
+  font-family: Lato, sans-serif;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.1px;
+  margin: 0;
+}
+
+.disease-detail-description-toggle {
+  width: 100%;
+  margin-top: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.disease-detail-description {
+  overflow: hidden;
+  color: #C4C4C4;
+  text-overflow: ellipsis;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 18px;
+  margin-top: 10px;
+}
+
+.disease-detail-description.expanded {
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+
+.disease-detail-risk-strip {
+  width: 100%;
+  margin-top: -18px;
+  margin-left: 0;
+  margin-right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-right: 0;
+  box-sizing: border-box;
+}
+
+.disease-detail-risk-labels {
+  width: 100%;
+  position: relative;
+  height: 40px;
+  margin-bottom: 6px;
+}
+
+.disease-detail-risk-label-group {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #C4C4C4;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  text-align: center;
+}
+
+.disease-detail-risk-range,
+.disease-detail-risk-label {
+  color: #C4C4C4;
+  white-space: nowrap;
+}
+
+.disease-detail-risk-track-area {
+  width: 100%;
+  height: 53px;
+  margin-top: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.disease-detail-risk-separator {
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 52px;
+  border-left: 0.8px dotted rgba(196, 196, 196, 0.9);
+  border-radius: 1px;
+  opacity: 1;
+  transform: translateX(-50%);
+}
+
+.disease-detail-risk-dots-track {
+  position: absolute;
+  left: 50%;
+  top: 19px;
+  height: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  transform: translateX(-50%);
+}
+
+.disease-detail-risk-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  transform: scale(0.45);
+  opacity: 0.45;
+  transition: transform 320ms ease, opacity 320ms ease;
+}
+
+.disease-detail-risk-dot.animated {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.disease-detail-risk-scale-shell {
+  margin: 0 !important;
+  width: 100% !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.disease-detail-risk-marker-zone {
+  width: 100%;
+  position: relative;
+  margin-top: -28px;
+  min-height: 80px;
+}
+
+.disease-detail-risk-marker {
+  position: absolute;
+  top: 7px;
+  transform: translateX(-50%) translateZ(0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: left 1800ms linear;
+  will-change: left;
+  backface-visibility: hidden;
+}
+
+.disease-detail-risk-marker-line {
+  width: 0;
+  height: 21px;
+  border-left: 0.8px dotted rgba(196, 196, 196, 0.9);
+  border-radius: 1px;
+}
+
+.disease-detail-risk-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.disease-detail-risk-score-value {
+  color: #FFF;
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.disease-detail-risk-level-row {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.disease-detail-risk-level-text {
+  color: #C4C4C4;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .disease-detail-risk-separator,
+  .disease-detail-risk-marker-line {
+    border-left-width: 1px;
+    opacity: 1;
+  }
+}
+
+.disease-detail-lifestyle-section {
+  margin-top: 23px;
+  width: 100%;
+}
+
+.disease-detail-lifestyle-header-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.disease-detail-lifestyle-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.disease-detail-info-trigger {
+  padding: 0;
+  border: none;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.disease-detail-lifestyle-title {
+  margin: 0;
+  color: #FFF;
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.disease-detail-lifestyle-status {
+  color: #C4C4C4;
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-skip-ink: none;
+  text-decoration-thickness: 5%;
+  text-underline-offset: 25%;
+}
+
+.disease-detail-tap-value {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.disease-detail-lifestyle-bar-wrap {
+  margin-top: 21px;
+  width: 100%;
+  position: relative;
+}
+
+.disease-detail-lifestyle-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  opacity: 1;
+  background: linear-gradient(90deg, #0F7243 -0.48%, #D2B64E 30.15%, #F0A94A 66.13%, #D91F3D 100.65%);
+}
+
+.disease-detail-lifestyle-knob {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 19.991px;
+  height: 19.915px;
+  transform: translate(-50%, -50%);
+  transition: left 1800ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.disease-detail-lifestyle-bands {
+  margin-top: 6px;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+}
+
+.disease-detail-lifestyle-band-item {
+  position: relative;
+  width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.disease-detail-lifestyle-band-item span {
+  color: #C4C4C4;
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.disease-detail-lifestyle-band-item:first-child span {
+  transform: translateX(50%);
+}
+
+.disease-detail-lifestyle-band-item:last-child span {
+  transform: translateX(-50%);
+}
+
+.disease-detail-health-rank-section {
+  margin-top: 21px;
+  width: 100%;
+}
+
+.disease-detail-health-rank-header-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.disease-detail-health-rank-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.disease-detail-health-rank-title {
+  margin: 0;
+  color: #FFF;
+  font-family: Lato, sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.disease-detail-health-rank-rank {
+  color: #C4C4C4;
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-skip-ink: none;
+  text-decoration-thickness: 5%;
+  text-underline-offset: 25%;
+}
+
+.disease-detail-health-rank-score-row {
+  margin-top: 18px;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.disease-detail-health-rank-score-value {
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 28px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: 0.52px;
+}
+
+.disease-detail-health-rank-score-max {
+  color: rgba(153, 153, 153, 0.60);
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 19px;
+  letter-spacing: 0.36px;
+}
+
+.disease-detail-info-section {
+  margin-top: 20px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.disease-detail-pill {
+  display: flex;
+  padding: 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.disease-detail-pill-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.disease-detail-pill-accent {
+  width: 4px;
+  align-self: stretch;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.disease-detail-pill-accent--causes {
+  background: #EE8B48;
+  box-shadow: 2px 0 12px 0 rgba(238, 139, 72, 0.60);
+}
+
+.disease-detail-pill-accent--effects {
+  background: #DAC15A;
+  box-shadow: 2px 0 12px 0 rgba(218, 193, 90, 0.60);
+}
+
+.disease-detail-pill-accent--insights {
+  background: #90DF9E;
+  box-shadow: 2px 0 12px 0 rgba(144, 223, 158, 0.60);
+}
+
+.disease-detail-pill-title {
+  flex: 1;
+  color: #FFF;
+  font-family: Lato, sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.disease-detail-pill-chevron {
+  flex-shrink: 0;
+  transition: transform 0.25s ease;
+}
+
+.disease-detail-pill-chevron--open {
+  transform: rotate(180deg);
+}
+
+.disease-detail-pill-body {
+  margin: 0;
+  overflow: hidden;
+  color: #C4C4C4;
+  text-overflow: ellipsis;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 18px;
+  white-space: pre-wrap;
+}
+
+.disease-detail-trends-section {
+  margin-top: 20px;
+  width: 100%;
+}
+
+.disease-detail-trends-title {
+  margin: 0;
+  color: #FFF;
+  font-family: Lato, sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.disease-detail-trends-description {
+  margin: 4px 0 0;
+  color: #C4C4C4;
+  text-align: left;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.disease-detail-trends-chart-shell {
+  display: flex;
+  min-height: 125.086px;
+  padding: 16px 20px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  align-self: stretch;
+  border-radius: 12px;
+  border: 0.4px solid #888;
+  margin-top: 8px;
+}
+
+.disease-detail-trends-chart-image {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.disease-detail-trend-summary {
+  margin: 10px 0 0;
+  color: #FFF;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.disease-detail-info-overlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.disease-detail-info-card {
+  display: flex;
+  padding: 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 11.285px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.50);
+  background: linear-gradient(180deg, rgba(30, 35, 35, 0.50) 0%, rgba(15, 20, 20, 0.70) 100%);
+  backdrop-filter: blur(16px);
+}
+
+.disease-detail-info-icon-box {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px solid rgba(76, 175, 80, 0.20);
+  background: rgba(76, 175, 80, 0.10);
+}
+
+.disease-detail-info-popup-title {
+  margin: 0;
+  color: #FFF;
+  font-family: Lato;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.disease-detail-info-popup-text {
+  margin: 0;
+  color: #D0D5D8;
+  font-family: 'DM Sans';
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 22.4px;
+}

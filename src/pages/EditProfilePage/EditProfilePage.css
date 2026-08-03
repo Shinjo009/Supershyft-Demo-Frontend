@@ -1,0 +1,238 @@
+.edit-profile-page {
+  min-height: 100vh;
+  padding: 20px 0 calc(120px + env(safe-area-inset-bottom, 0px)) 0;
+  box-sizing: border-box;
+}
+
+.edit-profile-page__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  position: relative;
+  top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.edit-profile-page__back-btn {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.edit-profile-page__back-btn svg {
+  width: 100%;
+  height: 100%;
+}
+
+.edit-profile-page__title {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: 0.1px;
+}
+
+.edit-profile-page__content {
+  margin-top: 27px;
+  padding: 0 24px;
+}
+
+.edit-profile-page__avatar-wrap {
+  width: 110px;
+  height: 110px;
+  margin: 0 auto;
+  position: relative;
+}
+
+.edit-profile-page__avatar-ring {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid rgba(65, 171, 153, 0.8);
+  box-shadow: 0 0 24px rgba(65, 171, 153, 0.35);
+  background: rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.edit-profile-page__avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.edit-profile-page__avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.edit-profile-page__form {
+  margin-top: 35px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: calc(0px + env(safe-area-inset-bottom, 0px));
+}
+
+.edit-profile-page__name-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.edit-profile-page__name-row > div,
+.edit-profile-page__form > div {
+  margin: 0;
+}
+
+.edit-profile-page__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.edit-profile-page__section-label {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #999;
+  font-family: Lato, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.edit-profile-page__gender-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.edit-profile-page__choice {
+  border: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #9a9a9a;
+  font-family: Lato, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 20px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 0 8px;
+}
+
+.edit-profile-page__choice--selected {
+  background: radial-gradient(50.74% 50.76% at 50% 50%, #11795f 0%, #1c493d 100%);
+  color: #fff;
+}
+
+.edit-profile-page__choice:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.edit-profile-page__form input:disabled,
+.edit-profile-page__form input:read-only {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.edit-profile-page__gender-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.edit-profile-page__divider {
+  width: 100%;
+  height: 0;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 4px 0 0;
+}
+
+.edit-profile-page__address-title {
+  margin: 0;
+  color: #fff;
+  font-family: Lato, sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.edit-profile-page__submit {
+  display: flex;
+  width: auto;
+  height: 40px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  align-self: stretch;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.28px;
+  cursor: pointer;
+  position: fixed;
+  left: 24px;
+  right: 24px;
+  bottom: 40px;
+  z-index: 120;
+}
+
+.edit-profile-page__submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.edit-profile-page__status {
+  margin: -6px 0 0;
+  font-family: Lato, sans-serif;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.edit-profile-page__status--error {
+  color: #ffb3b3;
+}
+
+.edit-profile-page__status--success {
+  color: #9ff0bd;
+}

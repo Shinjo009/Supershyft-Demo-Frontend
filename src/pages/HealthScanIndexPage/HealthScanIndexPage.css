@@ -1,0 +1,1108 @@
+.health-scan-page {
+  --hs-neutral-text: rgba(232, 234, 236, 0.84);
+  --hs-highlight-warning: #d9c15a;
+  --hs-highlight-critical: #ef6a68;
+  --hs-highlight-positive: #8fe6a8;
+  --hs-tone-optimal: #90df9e;
+  --hs-tone-stable: #dac15a;
+  --hs-tone-vulnerable: #ee8b48;
+  --hs-tone-critical: #e95d5c;
+  position: relative;
+  width: 100%;
+  height: auto;
+  min-height: 100%;
+  background: transparent;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Background Image - Removed to use global fixed background */
+.health-scan-page__background {
+  display: none;
+}
+
+.health-scan-page__bg-image {
+  display: none;
+}
+
+/* Main Content */
+.health-scan-page__content {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-top: 12px;
+  padding-bottom: 0;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+/* Header with Back Button */
+.health-scan-page__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  height: 56px;
+  position: relative;
+  top: 20px;
+}
+
+.health-scan-page__back-btn {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s ease;
+}
+
+.health-scan-page__back-btn:hover {
+  opacity: 0.8;
+}
+
+.health-scan-page__back-btn svg {
+  width: 100%;
+  height: 100%;
+}
+
+.health-scan-page__header-title {
+  color: #FFF;
+  text-align: center;
+  font-family: Lato;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.1px;
+  margin: 0;
+  padding: 0;
+}
+
+.health-scan-page__header-spacer {
+  flex: 1;
+}
+
+/* Tab Content */
+.health-scan-page__tab-content {
+  flex: 1;
+  width: 100%;
+  padding: 0 16px calc(120px + env(safe-area-inset-bottom, 0px)) 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: visible;
+  margin-top: 45px;
+  position: relative;
+}
+
+.health-scan-page__tab-content-panel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.health-scan-page__tab-content-panel--blurred {
+  filter: blur(10px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.health-scan-page__tab-content-panel--blurred .health-scan-page__metric-info-btn {
+  visibility: hidden;
+}
+
+/* Circle Container */
+.health-scan-page__circle-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin-top: 0;
+  overflow: visible;
+}
+
+.health-scan-page__fitness-info {
+  width: 100%;
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.health-scan-page__goal-block {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.health-scan-page__goal-title {
+  margin: 0;
+  color: #fff;
+  font-family: Lato, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.health-scan-page__intro-text {
+  color: rgba(255, 255, 255, 0.7);
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 200;
+  line-height: normal;
+  margin: 0;
+  text-align: left;
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.health-scan-page__legend {
+  width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 0;
+  align-items: center;
+}
+
+.health-scan-page__legend-item {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: "DM Sans", sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.health-scan-page__legend-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.health-scan-page__legend-range {
+  display: block;
+}
+
+.health-scan-page__legend-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-top: 4px;
+}
+
+.health-scan-page__legend-dot--healthy {
+  background: #90DF9E;
+}
+
+.health-scan-page__legend-dot--increased {
+  background: #DAC15A;
+}
+
+.health-scan-page__legend-dot--high {
+  background: #EE8B48;
+}
+
+.health-scan-page__legend-dot--very-high {
+  background: #E95D5C;
+}
+
+.health-scan-page__divider {
+  width: 100%;
+  height: 1px;
+  border: 0;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.45) 1px, transparent 1px);
+  background-size: 6px 1px;
+  background-repeat: repeat-x;
+  margin-top: 24px;
+}
+
+.health-scan-page__metrics-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+}
+
+.health-scan-page__metrics-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.health-scan-page__metrics-title {
+  color: #FFF;
+  text-align: left;
+  font-family: Lato;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 24px;
+  margin: 0;
+}
+
+.health-scan-page__metrics-subtitle {
+  margin: 0;
+  color: #ccc;
+  font-family: Lato, sans-serif;
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 12px;
+}
+
+.health-scan-page__metrics-date {
+  color: #9A9A9A;
+  text-align: center;
+  font-family: Lato;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.health-scan-page__metrics-grid {
+  width: 100%;
+  display: flex;
+  gap: 24px;
+  margin-top: 20px;
+}
+
+.health-scan-page__metrics-grid > .health-scan-page__metric-card {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.health-scan-page__metric-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  box-sizing: border-box;
+  --metric-icon-offset: 26px;
+}
+
+.health-scan-page__metric-card--lifestyle {
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0%, rgba(59, 128, 114, 0.2) 54%, rgba(38, 98, 91, 0.15) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.health-scan-page__metric-card--physical-activity {
+  gap: 9px;
+}
+
+.health-scan-page__metric-card--full {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.health-scan-page__metric-card--with-info {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+}
+
+.health-scan-page__metric-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+}
+
+.health-scan-page__metric-info-btn {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.health-scan-page__metric-info-btn svg {
+  display: block;
+}
+
+.health-scan-page__metric-card--bmr .health-scan-page__metric-title span {
+  font-weight: 800;
+}
+
+.health-scan-page__bmr-overlay {
+  position: fixed;
+  top: 72px;
+  right: 0;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.health-scan-page__bmr-overlay-dismiss {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.health-scan-page__bmr-insight-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 335px;
+  margin: 0 auto;
+  padding: 21px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: linear-gradient(180deg, rgba(22, 28, 28, 0.97) 0%, rgba(12, 16, 16, 0.98) 100%);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  max-height: 100%;
+  overflow-y: auto;
+  pointer-events: auto;
+  flex-shrink: 0;
+  isolation: isolate;
+  --bmr-tone-color: #dac15a;
+  --bmr-tone-bg: rgba(218, 193, 90, 0.1);
+  --bmr-tone-border: rgba(218, 193, 90, 0.2);
+  --bmr-tone-glow: rgba(218, 193, 90, 0.15);
+}
+
+.health-scan-page__bmr-insight-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 160px;
+  height: 160px;
+  border-radius: 0 24px 0 100%;
+  background: radial-gradient(circle at 100% 0%, var(--bmr-tone-glow) 0%, transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.health-scan-page__bmr-insight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.health-scan-page__bmr-insight-card--optimal {
+  --bmr-tone-color: var(--hs-tone-optimal);
+  --bmr-tone-bg: rgba(144, 223, 158, 0.1);
+  --bmr-tone-border: rgba(144, 223, 158, 0.2);
+  --bmr-tone-glow: rgba(144, 223, 158, 0.15);
+}
+
+.health-scan-page__bmr-insight-card--stable {
+  --bmr-tone-color: var(--hs-tone-stable);
+  --bmr-tone-bg: rgba(218, 193, 90, 0.1);
+  --bmr-tone-border: rgba(218, 193, 90, 0.2);
+  --bmr-tone-glow: rgba(218, 193, 90, 0.15);
+}
+
+.health-scan-page__bmr-insight-card--vulnerable {
+  --bmr-tone-color: var(--hs-tone-vulnerable);
+  --bmr-tone-bg: rgba(238, 139, 72, 0.1);
+  --bmr-tone-border: rgba(238, 139, 72, 0.2);
+  --bmr-tone-glow: rgba(238, 139, 72, 0.15);
+}
+
+.health-scan-page__bmr-insight-card--critical {
+  --bmr-tone-color: var(--hs-tone-critical);
+  --bmr-tone-bg: rgba(233, 93, 92, 0.1);
+  --bmr-tone-border: rgba(233, 93, 92, 0.2);
+  --bmr-tone-glow: rgba(233, 93, 92, 0.15);
+}
+
+.health-scan-page__bmr-insight-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.health-scan-page__bmr-insight-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--bmr-tone-border);
+  background: var(--bmr-tone-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.health-scan-page__bmr-insight-icon img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.health-scan-page__bmr-insight-icon--body-fat img {
+  width: 22px;
+  height: 22px;
+}
+
+.health-scan-page__bmr-insight-icon--carbs img,
+.health-scan-page__bmr-insight-icon--fats img,
+.health-scan-page__bmr-insight-icon--protein img,
+.health-scan-page__bmr-insight-icon--fibre img {
+  width: 20px;
+  height: 20px;
+}
+
+.health-scan-page__carbs-zone-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.health-scan-page__carbs-zone-unit {
+  font-family: Inter, "DM Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.health-scan-page__carbs-insight-card .health-scan-page__bmr-insight-head {
+  margin-bottom: 0;
+}
+
+.health-scan-page__carbs-guideline {
+  margin: 0;
+  color: #d0d5d8;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22.4px;
+}
+
+.health-scan-page__carbs-guideline strong {
+  font-weight: 700;
+}
+
+.health-scan-page__carbs-zones {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.health-scan-page__carbs-insight-card .health-scan-page__carbs-guideline {
+  padding-bottom: 20px;
+}
+
+.health-scan-page__carbs-zones-body {
+  display: flex;
+  gap: 20px;
+  align-items: stretch;
+  width: 100%;
+  min-height: 152px;
+}
+
+.health-scan-page__carbs-zones-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 7px 0;
+  box-sizing: border-box;
+}
+
+.health-scan-page__carbs-zone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+  opacity: 0.5;
+  transition: opacity 0.2s ease;
+}
+
+.health-scan-page__carbs-zone-row--active {
+  opacity: 1;
+}
+
+.health-scan-page__carbs-zone-range {
+  font-family: Inter, "DM Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.health-scan-page__carbs-zone-range--optimal {
+  color: var(--hs-tone-optimal);
+}
+
+.health-scan-page__carbs-zone-range--stable {
+  color: var(--hs-tone-stable);
+}
+
+.health-scan-page__carbs-zone-range--vulnerable {
+  color: var(--hs-tone-vulnerable);
+}
+
+.health-scan-page__carbs-zone-range--critical {
+  color: var(--hs-tone-critical);
+}
+
+.health-scan-page__carbs-zone-label {
+  font-family: Inter, "DM Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.health-scan-page__carbs-zone-label--optimal {
+  color: var(--hs-tone-optimal);
+}
+
+.health-scan-page__carbs-zone-label--stable {
+  color: var(--hs-tone-stable);
+}
+
+.health-scan-page__carbs-zone-label--vulnerable {
+  color: var(--hs-tone-vulnerable);
+}
+
+.health-scan-page__carbs-zone-label--critical {
+  color: var(--hs-tone-critical);
+}
+
+.health-scan-page__carbs-zone-row--active .health-scan-page__carbs-zone-range,
+.health-scan-page__carbs-zone-row--active .health-scan-page__carbs-zone-label {
+  font-weight: 600;
+}
+
+.health-scan-page__bmr-insight-titles h3 {
+  margin: 0;
+  color: #fff;
+  font-family: Lato, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.health-scan-page__bmr-insight-titles p {
+  margin: 0;
+  color: #9a9a9a;
+  font-family: Lato, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.health-scan-page__bmr-insight-copy {
+  margin: 0;
+  color: #d0d5d8;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22.4px;
+}
+
+.health-scan-page__bmr-insight-highlight {
+  color: var(--bmr-tone-color);
+}
+
+.health-scan-page__bmr-insight-card--track .health-scan-page__bmr-equation {
+  padding-top: 0;
+  padding-bottom: 20px;
+}
+
+.health-scan-page__bmr-ranges {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.health-scan-page__bmr-ranges-body {
+  display: flex;
+  gap: 20px;
+  align-items: stretch;
+  width: 100%;
+  min-height: 152px;
+}
+
+.health-scan-page__bmr-ranges-track,
+.health-scan-page__carbs-zones-track {
+  width: 5px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    var(--hs-tone-optimal) 0%,
+    var(--hs-tone-stable) 25%,
+    var(--hs-tone-vulnerable) 50%,
+    var(--hs-tone-critical) 75%
+  );
+}
+
+.health-scan-page__bmr-ranges-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 7px 0;
+  box-sizing: border-box;
+}
+
+.health-scan-page__bmr-ranges-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+  opacity: 0.5;
+  transition: opacity 0.2s ease;
+}
+
+.health-scan-page__bmr-ranges-row--active {
+  opacity: 1;
+}
+
+.health-scan-page__bmr-ranges-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.health-scan-page__bmr-ranges-range {
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.17px;
+  line-height: normal;
+}
+
+.health-scan-page__bmr-ranges-unit {
+  font-family: "DM Sans", sans-serif;
+  font-size: 11px;
+  font-weight: 300;
+  letter-spacing: 0.17px;
+  line-height: normal;
+}
+
+.health-scan-page__bmr-ranges-range--optimal,
+.health-scan-page__bmr-ranges-unit--optimal {
+  color: var(--hs-tone-optimal);
+}
+
+.health-scan-page__bmr-ranges-range--stable,
+.health-scan-page__bmr-ranges-unit--stable {
+  color: var(--hs-tone-stable);
+}
+
+.health-scan-page__bmr-ranges-range--vulnerable,
+.health-scan-page__bmr-ranges-unit--vulnerable {
+  color: var(--hs-tone-vulnerable);
+}
+
+.health-scan-page__bmr-ranges-range--critical,
+.health-scan-page__bmr-ranges-unit--critical {
+  color: var(--hs-tone-critical);
+}
+
+.health-scan-page__bmr-ranges-label {
+  font-family: Inter, "DM Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.health-scan-page__bmr-ranges-label--optimal {
+  color: var(--hs-tone-optimal);
+}
+
+.health-scan-page__bmr-ranges-label--stable {
+  color: var(--hs-tone-stable);
+}
+
+.health-scan-page__bmr-ranges-label--vulnerable {
+  color: var(--hs-tone-vulnerable);
+}
+
+.health-scan-page__bmr-ranges-label--critical {
+  color: var(--hs-tone-critical);
+}
+
+.health-scan-page__bmr-ranges-row--active .health-scan-page__bmr-ranges-range,
+.health-scan-page__bmr-ranges-row--active .health-scan-page__bmr-ranges-unit {
+  font-weight: 700;
+}
+
+.health-scan-page__bmr-ranges-row--active .health-scan-page__bmr-ranges-label {
+  font-weight: 600;
+}
+
+.health-scan-page__bmr-equation {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-top: 5px;
+}
+
+.health-scan-page__bmr-equation-label {
+  margin: 0;
+  color: #9a9a9a;
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.health-scan-page__bmr-equation-name {
+  margin: 0;
+  color: #fff;
+  font-family: "DM Sans", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 1.65px;
+  text-transform: uppercase;
+}
+
+.health-scan-page__metric-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #FFF;
+  text-align: left;
+  font-family: Lato;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.health-scan-page__metric-title img {
+  width: 18px;
+  height: 18px;
+}
+
+.health-scan-page__metric-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  align-self: flex-start;
+  padding-left: var(--metric-icon-offset);
+  min-width: 0;
+  max-width: 100%;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.health-scan-page__metric-value--within {
+  color: var(--hs-tone-optimal);
+}
+
+.health-scan-page__metric-value--below {
+  color: var(--hs-tone-stable);
+}
+
+.health-scan-page__metric-value--high {
+  color: var(--hs-tone-vulnerable);
+}
+
+.health-scan-page__metric-value--above {
+  color: var(--hs-tone-critical);
+}
+
+.health-scan-page__metric-range-container {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  padding: 2px 6px;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  border: 0.4px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  text-align: center;
+  align-self: flex-start;
+  margin-left: var(--metric-icon-offset);
+  max-width: calc(100% - var(--metric-icon-offset));
+  box-sizing: border-box;
+}
+
+.health-scan-page__metric-range-label {
+  color: #C4C4C4;
+  font-family: "DM Sans", sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 200;
+  line-height: normal;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.health-scan-page__metric-range-value {
+  color: #FFF;
+  font-family: "DM Sans", sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: normal;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.health-scan-page__metric-range-container--sleep {
+  width: calc(100% - var(--metric-icon-offset));
+  margin-left: var(--metric-icon-offset);
+  background: rgba(255, 255, 255, 0.08);
+  border: 0.4px solid rgba(255, 255, 255, 0.18);
+}
+
+.health-scan-page__metric-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.health-scan-page__family-history {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: var(--metric-icon-offset);
+}
+
+.health-scan-page__family-history span {
+  color: var(--hs-highlight-warning);
+  font-family: "DM Sans";
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: normal;
+  text-align: left;
+}
+
+.health-scan-page__metric-value--mixed {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.health-scan-page__metric-value-neutral {
+  color: var(--hs-neutral-text);
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.health-scan-page__metric-value-text {
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  flex-shrink: 1;
+}
+
+.health-scan-page__metric-value-text--plain {
+  color: var(--hs-neutral-text);
+}
+
+.health-scan-page__metric-value-tone--neutral {
+  color: var(--hs-neutral-text);
+}
+
+.health-scan-page__metric-value-tone--optimal,
+.health-scan-page__metric-value-tone--positive {
+  color: var(--hs-tone-optimal);
+}
+
+.health-scan-page__metric-value-tone--stable,
+.health-scan-page__metric-value-tone--warning {
+  color: var(--hs-tone-stable);
+}
+
+.health-scan-page__metric-value-tone--vulnerable {
+  color: var(--hs-tone-vulnerable);
+}
+
+.health-scan-page__metric-value-tone--critical {
+  color: var(--hs-tone-critical);
+}
+
+.health-scan-page__metric-value-highlight-warning {
+  color: var(--hs-tone-stable);
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.health-scan-page__metric-value-highlight-critical {
+  color: var(--hs-tone-critical);
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.health-scan-page__metric-value-highlight-positive {
+  color: var(--hs-tone-optimal);
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.health-scan-page__title {
+  color: #FFF;
+  font-family: Lato, sans-serif;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  margin-top: 24px;
+  margin-bottom: 24px;
+}
+
+/* Navbar Section - Fixed Bottom */
+.health-scan-page__navbar {
+  position: fixed;
+  bottom: 23px;
+  left: 16px;
+  right: 16px;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  border-radius: 64px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(14px);
+}
+
+/* Progress Card Override */
+.health-scan-page__progress-card {
+  width: 165px;
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  position: relative;
+}
+
+.health-scan-page__score-label {
+  display: none;
+}
+
+.health-scan-page__progress-card .circular-progress-card {
+  max-width: 165px !important;
+  max-height: 165px !important;
+  width: 165px;
+  overflow: visible;
+}
+
+.health-scan-page__progress-card .circular-progress-card__ring {
+  width: 165px !important;
+  height: 165px !important;
+}
+
+.health-scan-page__progress-card .circular-progress-card__inner-circle {
+  width: 143px !important;
+  height: 143px !important;
+  top: 11px;
+}
+
+.health-scan-page__progress-card .circular-progress-card__content {
+  top: 50%;
+}
+
+.health-scan-page__progress-card .circular-progress-card__percentage {
+  color: #FFF;
+  text-align: center;
+  font-family: Lato;
+  font-size: 40px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.health-scan-page__progress-card .circular-progress-card__label {
+  display: none;
+}
+
+.health-scan-page__progress-card .circular-progress-card__fraction {
+  display: none;
+}
+
+/* Responsive adjustments */
+@media (max-width: 480px) {
+  .health-scan-page__content {
+    padding-top: 24px;
+  }
+
+  .health-scan-page__header {
+    height: 48px;
+    padding: 0 12px;
+  }
+
+  .health-scan-page__title {
+    font-size: 18px;
+    margin-top: 20px;
+    margin-bottom: 16px;
+  }
+}
+
+@media (min-width: 481px) and (max-width: 768px) {
+  .health-scan-page__title {
+    font-size: 22px;
+  }
+}

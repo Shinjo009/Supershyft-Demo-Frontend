@@ -1,0 +1,156 @@
+/* Base Navbar Styles - Mobile First */
+.navbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 65px;
+  z-index: 1000;
+  /* Lighter blur = fewer compositor stalls while the notch path updates */
+  backdrop-filter: blur(20px) saturate(1.1);
+  -webkit-backdrop-filter: blur(20px) saturate(1.1);
+  transform: translateZ(0);
+  transition:
+    filter 0.22s ease,
+    backdrop-filter 0.2s ease,
+    -webkit-backdrop-filter 0.2s ease;
+  isolation: isolate;
+}
+
+/* Backdrop blur + SVG `d` morph each frame = main-thread contention; drop blur during tab glide */
+.navbar.navbar--transitioning {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.navbar__notch-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.navbar__notch-path {
+  shape-rendering: geometricPrecision;
+}
+
+.navbar--transitioning .nav-item__circle.is-active {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+.nav-item--floating-orb-mode .nav-item__circle {
+  opacity: 0 !important;
+  transform: translate(-50%, -50%) scale(0.68) !important;
+}
+
+.nav-item--floating-orb-mode.nav-item--active .nav-item__icon {
+  opacity: 1;
+}
+
+.nav-item--floating-orb-mode .nav-item__icon-wrapper,
+.nav-item--floating-orb-mode.nav-item--active .nav-item__icon-wrapper {
+  transform: translateY(-2px);
+}
+
+.navbar__container {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  background: transparent;
+  position: relative;
+  z-index: 1;
+}
+
+.navbar__active-orb {
+  position: absolute;
+  left: 0;
+  top: -14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  /* Horizontal position driven by translate3d in JS (GPU layer, no layout thrash) */
+  transform: translate3d(0, 0, 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+
+.navbar__active-icon-lift {
+  position: absolute;
+  left: 0;
+  top: -14px;
+  width: 40px;
+  height: 40px;
+  transform: translate3d(0, 0, 0);
+  opacity: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  pointer-events: none;
+  transition: none;
+  backface-visibility: hidden;
+}
+
+/* Active tab icon is shown in the lifted orb; hide duplicate in the rail */
+.navbar.navbar--orb-floating.navbar--active-icon-in-float .nav-item--floating-orb-mode.nav-item--active .nav-item__icon {
+  opacity: 0;
+}
+
+.navbar__active-orb-icon {
+  width: var(--nav-orb-icon-size, 23px);
+  height: var(--nav-orb-icon-size, 23px);
+  filter: brightness(0) saturate(100%) invert(18%) sepia(18%) saturate(1454%) hue-rotate(145deg) brightness(96%) contrast(93%);
+}
+
+.nav-item--hide-active-icon.nav-item--active .nav-item__icon {
+  opacity: 0;
+}
+
+/* Mobile: 360px - 480px - Full Width */
+@media (max-width: 480px) {
+  .navbar {
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+
+  .navbar__container {
+    width: 100%;
+  }
+}
+
+/* Desktop-framed app: keep navbar aligned to centered 480px viewport */
+@media (min-width: 481px) {
+  .navbar {
+    left: 50%;
+    right: auto;
+    width: 480px;
+    transform: translateX(-50%) translateZ(0);
+  }
+
+  .navbar__container {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+@media (display-mode: browser) {
+  .navbar {
+    height: 50px;
+  }
+
+}

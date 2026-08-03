@@ -1,0 +1,527 @@
+.App {
+  text-align: center;
+}
+
+.app-root {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100vw;
+  height: var(--app-viewport-height, 100vh);
+  min-height: var(--app-viewport-height, 100vh);
+  overflow: hidden;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overscroll-behavior: none;
+  isolation: isolate;
+}
+
+/* Home: block OS/browser edge back-swipe (horizontal pan) while keeping vertical scroll. */
+.app-root--home {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* PWA standalone: invisible strip intercepts iOS edge-back gesture before WebKit navigation. */
+.app-home-edge-shield {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+  z-index: 200;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: auto;
+}
+
+@media (min-width: 481px) {
+  .app-home-edge-shield {
+    left: calc(50% - 240px);
+  }
+}
+
+.app-root--swipe-back-locked,
+.app-root--swipe-back-locked .app-scroll {
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: contain;
+}
+
+html.ss-pwa-home-guard,
+html.ss-pwa-home-guard body {
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.app-swipe-back-locked,
+html.app-swipe-back-locked body {
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (display-mode: standalone) {
+  html.app-swipe-back-locked,
+  html.app-swipe-back-locked body,
+  .app-root--swipe-back-locked,
+  .app-root--swipe-back-locked .app-scroll {
+    overscroll-behavior-x: none;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y pinch-zoom;
+  }
+}
+.app-root--bootstrapping {
+  background: #000;
+}
+
+@media (min-width: 481px) {
+  .app-root {
+    left: 50%;
+    right: auto;
+    width: 480px;
+    transform: translateX(-50%);
+  }
+}
+
+/* Disable text selection/callout globally in the app UI. */
+.app-root,
+.app-root * {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Allow selection only inside editable fields. */
+.app-root input,
+.app-root textarea,
+.app-root [contenteditable='true'],
+.app-root [contenteditable='plaintext-only'] {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.app-background {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: -100px;
+  left: 0;
+  /* background-image is set via an inline <style> block in public/index.html
+     so we can use %PUBLIC_URL% and avoid CRA's css-loader trying to resolve
+     an absolute '/BG-1.png' path at build time. */
+  background-size: 100% calc(100% + 100px);
+  background-position: top center;
+  background-repeat: no-repeat;
+  z-index: 0;
+}
+
+@media (min-width: 481px) {
+  .app-background {
+    left: 50%;
+    right: auto;
+    width: 480px;
+    transform: translateX(-50%);
+  }
+}
+
+.app-scroll {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  overscroll-behavior-x: none;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  margin: 0;
+  padding: 0 0 var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)) 0;
+  box-sizing: border-box;
+}
+
+@media (min-width: 481px) {
+  .app-scroll {
+    /* Keep bottom content clear of fixed desktop navbar. */
+    padding-bottom: calc(72px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+.app-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* Home: block horizontal overscroll only; keep vertical scroll on the main container. */
+.app-scroll.app-scroll--home-lock {
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Superclub2: no outer scroll — only the in-page sport grid animates */
+.app-scroll.app-scroll--superclub2-lock {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+.app-scroll.app-scroll--superclub2-lock > * {
+  min-height: 100% !important;
+  max-height: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+.app-scroll.app-scroll--superclub2-lock .superclub2__search,
+.app-scroll.app-scroll--superclub2-lock .superclub2__modal-cta,
+.app-scroll.app-scroll--superclub2-lock .header__menu-btn {
+  touch-action: manipulation;
+}
+
+/* Expand tap/click target for back-arrow buttons without changing visible size. */
+button[aria-label="Go back"],
+button[aria-label^="Back"] {
+  position: relative;
+}
+
+button[aria-label="Go back"]::before,
+button[aria-label^="Back"]::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}
+
+/* Force all top-level screens to inherit the fixed app viewport height. */
+.app-scroll > * {
+  min-height: 100% !important;
+}
+
+/* Override Tailwind min-h-screen usage within screen wrappers. */
+.app-scroll .min-h-screen {
+  min-height: 100% !important;
+}
+
+.app-install-popup-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  top: auto;
+  width: min(calc(100vw - 24px), 360px);
+  transform: translateX(-50%);
+  z-index: 9999;
+  box-sizing: border-box;
+}
+
+.app-install-popup-close {
+  position: absolute;
+  top: -28px;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.app-install-popup-card {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  align-items: stretch;
+  gap: 12px;
+  align-self: stretch;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(114deg, #000 0%, #063533 100%);
+}
+
+.app-install-popup-content {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.app-install-popup-title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-install-popup-title-icon {
+  flex-shrink: 0;
+  display: flex;
+  color: #fff;
+}
+
+.app-install-popup-title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  color: #fff;
+  font-family: Lato, sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: 0.5px;
+}
+
+.app-install-popup-body {
+  margin: 0;
+  color: #e8f0ec;
+  font-family: 'DM Sans', Lato, sans-serif;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.45;
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
+
+.app-install-popup-body strong,
+.app-install-popup-share-word {
+  font-weight: 700;
+  color: #fff;
+}
+
+.app-install-popup-share-glyph {
+  display: inline-flex;
+  align-items: center;
+  color: #fff;
+  font-size: 1em;
+  font-weight: 600;
+  margin: 0 1px;
+  vertical-align: -0.08em;
+}
+
+.app-install-popup-share-glyph svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+.app-install-popup-got-it {
+  margin-top: 8px;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 88px;
+  height: 36px;
+  padding: 10px 28px;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-family: Lato, 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.28px;
+  text-align: center;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-install-popup-got-it--install {
+  min-width: 132px;
+  padding-left: 22px;
+  padding-right: 22px;
+}
+
+.app-install-popup-got-it:hover {
+  opacity: 0.88;
+}
+
+@media (max-width: 360px) {
+  .app-install-popup-card {
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .app-install-popup-body {
+    font-size: 12px;
+  }
+}
+
+.questionnaire-success-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+/* Matches Profile logout modal (`.profile-page__delete-modal` + modal text/buttons). */
+.questionnaire-success-modal {
+  display: flex;
+  width: 325px;
+  max-width: 100%;
+  min-height: 240px;
+  padding: 5px 16px 20px 16px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.50);
+  background: linear-gradient(180deg, rgba(30, 35, 35, 0.50) 0%, rgba(15, 20, 20, 0.70) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  position: relative;
+  box-sizing: border-box;
+}
+
+.questionnaire-success-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 24px;
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  transition: opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.questionnaire-success-close:hover {
+  opacity: 0.7;
+}
+
+.questionnaire-success-title {
+  text-align: center;
+  font-family: Lato, 'DM Sans', sans-serif;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 24px;
+  color: #fff;
+  margin: 0;
+  padding: 28px 28px 0;
+}
+
+.questionnaire-success-description {
+  width: 213px;
+  max-width: 100%;
+  color: #fff;
+  text-align: center;
+  font-family: Lato, 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 300;
+  line-height: normal;
+  letter-spacing: 0.06px;
+  margin: 0;
+  padding: 0;
+}
+
+.questionnaire-success-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.questionnaire-success-btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+  color: #fff;
+  font-family: Lato, 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.28px;
+  border: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.questionnaire-success-btn:hover {
+  opacity: 0.8;
+}
+
+.questionnaire-success-btn--ok {
+  min-width: 88px;
+  height: 36px;
+  padding: 10px 28px;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+}
+
+.App-logo {
+  height: 40vmin;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .App-logo {
+    animation: App-logo-spin infinite 20s linear;
+  }
+}
+
+.App-header {
+  background-color: #282c34;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(10px + 2vmin);
+  color: white;
+}
+
+.App-link {
+  color: #61dafb;
+}
+
+@keyframes App-logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

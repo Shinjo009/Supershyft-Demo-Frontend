@@ -1,0 +1,433 @@
+/*
+ * Splash 2 — Figma App--first-phase (3672:6221) + dev overlays:
+ * https://www.figma.com/design/TwCa9bQdzZtkRgIHvKyI9o/App--first-phase?node-id=3672-6221
+ * - Horizontal insets ~21px / ~20px (cube frame vs screen)
+ * - ~33px logo → cube
+ * - Cube hero 295×335; ~139px tags → primary CTA (clamped on short viewports)
+ */
+
+.splash-screen-2 {
+  box-sizing: border-box;
+  padding-left: 21px;
+  padding-right: 20px;
+}
+
+.splash-screen-2__logo-wrap img {
+  width: 78px !important;
+  height: 78px !important;
+  max-width: none;
+  object-fit: contain;
+}
+
+.splash-screen-2__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 336px;
+  margin-left: auto;
+  margin-right: auto;
+  margin-top: 33px;
+  gap: 12px;
+  position: relative;
+  z-index: 0;
+}
+
+/* Fills space between hero block and footer (replaces mt-auto + flex-1 hero) */
+.splash-screen-2__grow {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/*
+ * Cube viewport — flex-center; scale comes from JS (ResizeObserver) on .splash-screen-2__cube-anchor
+ * so postcss-calc / invalid scale() never breaks the transform (that bug caused a full-size clipped cube).
+ */
+.splash-screen-2__cube-anchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(315px, 100%);
+  height: 315px;
+  margin: 0 auto;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.splash-screen-2__cube-scale-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* --- Splash perf: backdrop blur + heavy filters + beam pulse = main jank sources --- */
+
+.splash-screen-2 .parent-container,
+.splash-screen-2 .cube-container,
+.splash-screen-2 .cube-face {
+  will-change: auto;
+}
+
+/* Full shorthand so cascade never drops animation-name vs duration-only overrides */
+.splash-screen-2 .cube-container {
+  animation: spin3D 7.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-screen-2 .cube-container {
+    animation: spin3D 34s linear infinite;
+  }
+}
+
+.splash-screen-2 .beam-outer,
+.splash-screen-2 .beam-inner {
+  animation: none;
+}
+
+.splash-screen-2 .beam-outer {
+  filter: blur(18px);
+  opacity: 0.42;
+}
+
+.splash-screen-2 .beam-inner {
+  filter: blur(12px);
+  opacity: 0.38;
+}
+
+.splash-screen-2 .beam-ring {
+  filter: blur(6px);
+  opacity: 0.4;
+}
+
+/* No backdrop-filter on six faces — huge GPU saver vs glass blur */
+.splash-screen-2 .cube-face {
+  background: rgba(0, 255, 255, 0.08) !important;
+  border: 3px solid #00ffff !important;
+  box-shadow: inset 0 0 50px rgba(0, 255, 255, 0.14), 0 0 24px rgba(0, 255, 255, 0.22) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.splash-screen-2 .icon-circle {
+  border: 2px solid #00ffff !important;
+  background: rgba(0, 255, 255, 0.06) !important;
+  box-shadow: 0 0 14px rgba(0, 255, 255, 0.6), 0 0 28px rgba(0, 255, 255, 0.3), inset 0 0 10px rgba(0, 255, 255, 0.2) !important;
+}
+
+.splash-screen-2 .icon-circle::before {
+  inset: 8px;
+  border: 1.6px solid rgba(220, 255, 255, 0.55);
+  box-shadow: inset 0 0 10px rgba(0, 255, 255, 0.16);
+}
+
+.splash-screen-2 .icon-circle::after {
+  inset: -9px;
+  border: 1.8px solid rgba(210, 255, 255, 0.45);
+  box-shadow:
+    0 0 16px rgba(0, 255, 255, 0.5),
+    0 0 34px rgba(0, 255, 255, 0.28),
+    0 0 54px rgba(0, 180, 255, 0.22);
+}
+
+/* Match ref: contained icon + light line glow (single cheap shadow on splash) */
+.splash-screen-2 .cube-face .icon-circle > img {
+  position: relative;
+  z-index: 1;
+  width: 62% !important;
+  height: 62% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  filter: brightness(0) saturate(100%) invert(82%) sepia(45%) saturate(550%) hue-rotate(145deg) brightness(108%)
+    contrast(104%) drop-shadow(0 0 1px rgba(0, 255, 255, 0.88)) drop-shadow(0 0 7px rgba(0, 255, 255, 0.4));
+}
+
+/* Category row — Figma 3672:6405; space to CTA per dev overlay ~139px */
+.splash-screen-2__tags {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 0 4px;
+  box-sizing: border-box;
+  margin-bottom: clamp(48px, 18vw, 139px);
+}
+
+.splash-screen-2__tags.splash-screen-2__tags--loading {
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  gap: 3px;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+.splash-screen-2__tags--loading {
+  /* One-shot intro; forwards holds final “all lit” state */
+  --load-cycle: 12s;
+  --load-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Connectors (dots + wire): slower-feeling ease + stretched keyframes */
+  --conn-ease: cubic-bezier(0.22, 0.82, 0.28, 1);
+  /* Softer ease for wire sweep (fewer keyframe stops + this curve) */
+  --sweep-ease: cubic-bezier(0.25, 0.46, 0.2, 1);
+}
+
+.splash-screen-2__tags--loading .splash-screen-2__tag {
+  font-size: clamp(13.5px, 4.1vw, 17px);
+  /* Tighter line box so flex cross-center matches cap-height better than 1.22 */
+  line-height: 1.12;
+  letter-spacing: 0.05px;
+}
+
+.splash-screen-2__tag {
+  font-family: 'Lato', sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 19.869px;
+  letter-spacing: 0.075px;
+  white-space: nowrap;
+  color: rgba(184, 184, 184, 0.42);
+  text-shadow: none;
+  position: relative;
+}
+
+/*
+ * Perf: instead of animating `color` + `text-shadow` on the base text (which
+ * re-paints every frame), we stack an identical "lit" copy in a pseudo-element
+ * and animate only its opacity. Opacity is a GPU-composited property, so the
+ * splash word brighten no longer triggers non-composited animations and
+ * matches the original visual exactly.
+ */
+.splash-screen-2__tags--loading .splash-screen-2__tag::after {
+  content: attr(data-label);
+  position: absolute;
+  inset: 0;
+  color: #f4ffff;
+  text-shadow: 0 0 10px rgba(0, 255, 255, 0.34), 0 0 18px rgba(0, 180, 255, 0.18);
+  opacity: 0;
+  pointer-events: none;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: opacity;
+}
+
+.splash-screen-2__tags--loading .splash-screen-2__tag--w0::after {
+  animation: splash-tag-lit-w0 var(--load-cycle) var(--load-ease) 1 forwards;
+}
+
+.splash-screen-2__tags--loading .splash-screen-2__tag--w1::after {
+  animation: splash-tag-lit-w1 var(--load-cycle) var(--load-ease) 1 forwards;
+}
+
+.splash-screen-2__tags--loading .splash-screen-2__tag--w2::after {
+  animation: splash-tag-lit-w2 var(--load-cycle) var(--load-ease) 1 forwards;
+}
+
+.splash-screen-2__tags--loading .splash-screen-2__tag--w3::after {
+  animation: splash-tag-lit-w3 var(--load-cycle) var(--load-ease) 1 forwards;
+}
+
+/* Dot–line–dot: one L→R clip reveal on inner (no staggered pauses between parts) */
+.splash-screen-2__tag-arrow {
+  width: clamp(30px, 8.5vw, 50px);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  top: 2px;
+}
+
+.splash-screen-2__tag-arrow__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 3px;
+}
+
+/*
+ * Whole connector (both dots + full wire) reveals as one unit.
+ * We use transform: scaleX() from origin left/center instead of clip-path so the
+ * animation runs on the compositor (GPU) and no longer shows up as a
+ * non-composited animation in Lighthouse.
+ */
+.splash-screen-2__tags--loading .splash-screen-2__tag-arrow__inner {
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.splash-screen-2__tag-arrow--a0 .splash-screen-2__tag-arrow__inner {
+  animation: splash-conn-reveal-a0 var(--load-cycle) var(--sweep-ease) 1 forwards;
+}
+
+.splash-screen-2__tag-arrow--a1 .splash-screen-2__tag-arrow__inner {
+  animation: splash-conn-reveal-a1 var(--load-cycle) var(--sweep-ease) 1 forwards;
+}
+
+.splash-screen-2__tag-arrow--a2 .splash-screen-2__tag-arrow__inner {
+  animation: splash-conn-reveal-a2 var(--load-cycle) var(--sweep-ease) 1 forwards;
+}
+
+/* Match HealthAssessmentPage horizontal branch / line-glow (HealthAssessmentPage.css) */
+.splash-screen-2__tag-arrow__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #90df9e;
+  box-shadow: 0 0 10px 0 #90df9e;
+  transform: translateZ(0);
+}
+
+.splash-screen-2__tag-arrow__wire {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 16px;
+  height: 2px;
+  border-radius: 999px;
+  background: transparent;
+  transform: translateZ(0);
+}
+
+/* Full-width bar inside clip (motion is clip on parent, not scaleX here) */
+.splash-screen-2__tags--loading .splash-screen-2__tag-arrow__sweep {
+  transform: scaleX(1);
+  opacity: 0.9;
+}
+
+.splash-screen-2__tag-arrow__sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transform-origin: left center;
+  transform: scaleX(0);
+  backface-visibility: hidden;
+  border-radius: 999px;
+  background: #85e5a5;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 10px #90df9e);
+}
+
+/*
+ * One-shot timeline; 100% = final lit state.
+ * Words overlap the tail of the previous connector reveal so there is no dead pause
+ * before the next label reads as "on" (w1 with a0, w2 with a1, w3 with a2).
+ * Only `opacity` (::after lit overlay) and `transform` (connector scaleX)
+ * are animated here, so the motion is fully GPU-composited.
+ */
+@keyframes splash-tag-lit-w0 {
+  0% {
+    opacity: 0;
+  }
+
+  2% {
+    opacity: 0.6;
+  }
+
+  5%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes splash-tag-lit-w1 {
+  0%,
+  12% {
+    opacity: 0;
+  }
+
+  13% {
+    opacity: 0.6;
+  }
+
+  19%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes splash-tag-lit-w2 {
+  0%,
+  27% {
+    opacity: 0;
+  }
+
+  28% {
+    opacity: 0.6;
+  }
+
+  31%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes splash-tag-lit-w3 {
+  0%,
+  39% {
+    opacity: 0;
+  }
+
+  40% {
+    opacity: 0.6;
+  }
+
+  43%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Connector reveals: transform: scaleX from origin left instead of clip-path inset */
+@keyframes splash-conn-reveal-a0 {
+  0%,
+  4% {
+    transform: scaleX(0);
+  }
+
+  19%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes splash-conn-reveal-a1 {
+  0%,
+  17% {
+    transform: scaleX(0);
+  }
+
+  31%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes splash-conn-reveal-a2 {
+  0%,
+  30% {
+    transform: scaleX(0);
+  }
+
+  43%,
+  100% {
+    transform: scaleX(1);
+  }
+}

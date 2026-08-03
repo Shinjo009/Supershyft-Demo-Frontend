@@ -1,0 +1,775 @@
+/* Super Club playlist confirm — Figma node 4558:17284 (360×780 artboard) */
+
+.superclub-pc {
+  /* Match app shell (e.g. 480px); fan row can use full width — no 360px phone gutter on desktop */
+  --pc-frame: min(480px, 100%);
+  --pc-gutter: 16px;
+  --pc-header-top: 56px;
+  /* Match Header profile control (52×52) so kicker vertically centers on the same row */
+  --pc-header-row-h: 52px;
+  --pc-col: 100%;
+  --pc-col-shift: 0px;
+  --pc-tile: 159.5px;
+  --pc-fan-w: 432px;
+  --pc-fan-h: 227.5px;
+  position: relative;
+  width: 100%;
+  max-width: var(--pc-frame);
+  margin: 0 auto;
+  box-sizing: border-box;
+  /* Single screen: no page scroll; flex stack between header and fixed NavBar */
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 100dvh;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+  overflow-y: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  color: #fff;
+  background: transparent;
+}
+
+.superclub-pc__top {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.superclub-pc__top .header {
+  padding-bottom: 16px;
+}
+
+/* Figma Frame 1984078958: full-bleed column offset left */
+.superclub-pc__main {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.superclub-pc__col {
+  position: relative;
+  left: var(--pc-col-shift);
+  width: var(--pc-col);
+  max-width: 100%;
+  margin: 0 auto;
+  padding-top: 0;
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.superclub-pc__kicker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--pc-header-top);
+  height: var(--pc-header-row-h);
+  margin: 0;
+  padding: 0 calc(var(--pc-gutter) + 28px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+  z-index: 1;
+  font-family: 'DM Sans', 'Lato', sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: normal;
+  font-variation-settings: 'opsz' 14;
+  background: linear-gradient(90deg, #3b82f6 0%, #90df9e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.superclub-pc__block {
+  padding: 14px 0 0;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.superclub-pc__copy {
+  padding: 18px 24px 0;
+  width: 410.6px;
+  max-width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.superclub-pc__headline {
+  margin: 0 auto;
+  width: 282px;
+  max-width: 100%;
+  text-align: center;
+  font-family: 'DM Sans', 'Lato', sans-serif;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 36.8px;
+  letter-spacing: -1px;
+  font-variation-settings: 'opsz' 14;
+  color: #fff;
+}
+
+.superclub-pc__lede {
+  margin: 8px auto 0;
+  padding-bottom: 4px;
+  width: 326px;
+  max-width: 100%;
+  text-align: center;
+  font-family: 'DM Sans', 'Lato', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 24px;
+  color: #8b949e;
+  font-variation-settings: 'opsz' 14;
+}
+
+.superclub-pc__fan-wrap {
+  position: relative;
+  /* Stay inside the app column (480px on desktop). 100vw breaks PC: arcs/cards align to the monitor, not the frame. */
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  min-height: 0;
+  flex: 1;
+  margin-top: 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.superclub-pc__fan-wrap--collapsed {
+  min-height: 0;
+  margin-top: 0;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+/* Decorative arcs behind the fan — same width as the app column on mobile and desktop */
+.superclub-pc__lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  margin-left: 0;
+  height: 100%;
+  min-height: var(--pc-fan-h);
+  pointer-events: none;
+  z-index: 0;
+  max-width: 100%;
+}
+
+.superclub-pc__empty {
+  margin: 0 auto;
+  padding: 24px 32px;
+  max-width: 320px;
+  text-align: center;
+  font-family: 'DM Sans', 'Lato', sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #8b949e;
+}
+
+.superclub-pc__fan.superclub-pc__fan--marquee {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: calc(var(--pc-fan-h) + 28px);
+  min-height: 160px;
+  padding: 10px 0;
+  overflow: hidden;
+  background: transparent;
+  --pc-fan-w: 432px;
+  --pc-marquee-duration: 22s;
+}
+
+.superclub-pc__fan-marquee-inner {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  width: calc(var(--pc-fan-w) * 2);
+  height: 100%;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: transparent;
+}
+
+.superclub-pc__fan-slab {
+  position: relative;
+  flex: 0 0 var(--pc-fan-w);
+  width: var(--pc-fan-w);
+  height: 100%;
+  background: transparent;
+  isolation: isolate;
+}
+
+.superclub-pc__fan-line {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  object-fit: cover;
+  object-position: center center;
+  z-index: 0;
+}
+
+/* Figma dev-mode positions (Group 1984078531), scaled to full-bleed width */
+.superclub-pc__fan-line--365 {
+  top: calc(-6 * 100% / 227.5);
+  height: calc(144 * 100% / 227.5);
+  transform: rotate(-3.51deg);
+  transform-origin: 50% 50%;
+  opacity: 0.95;
+}
+
+.superclub-pc__fan-line--368 {
+  top: calc(138 * 100% / 227.5);
+  height: calc(64 * 100% / 227.5);
+  transform: rotate(3.51deg);
+  transform-origin: 50% 50%;
+  opacity: 0.9;
+}
+
+.superclub-pc__fan-line--363 {
+  top: calc(8 * 100% / 227.5);
+  height: calc(83.434 * 100% / 227.5);
+  transform: rotate(3.51deg);
+  transform-origin: 50% 50%;
+  opacity: 0.88;
+}
+
+.superclub-pc__tile {
+  position: absolute;
+  width: var(--pc-tile);
+  height: var(--pc-tile);
+  box-sizing: border-box;
+  overflow: visible;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Inner layer: clipping (vertical wave runs on <article> so shell chrome moves with the card). */
+.superclub-pc__tile-motion {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  transform-origin: 50% 50%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* Auto-filled sports (padding to 4) — softer than user picks. */
+.superclub-pc__tile--faded .superclub-pc__tile-motion {
+  opacity: 0.38;
+  filter: saturate(0.5) brightness(0.82);
+}
+
+.superclub-pc__tile--faded .superclub-pc__tile-body {
+  opacity: 0.72;
+}
+
+/* Tile 5 — Figma 4558:17392 */
+.superclub-pc__tile--t5 {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+  background: #1a1025;
+}
+
+.superclub-pc__tile--t5 .superclub-pc__tile-grad-a {
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.45) 0%, rgba(218, 193, 90, 0.6) 100%);
+}
+
+.superclub-pc__tile--t5 .superclub-pc__tile-grad-b {
+  background: linear-gradient(to top, rgba(11, 7, 20, 0.95) 0%, rgba(11, 7, 20, 0.5) 50%, rgba(11, 7, 20, 0) 100%);
+}
+
+.superclub-pc__tile--t5 .superclub-pc__tile-ghost {
+  opacity: 0.08;
+}
+
+.superclub-pc__tile--t5 .superclub-pc__tile-body {
+  padding: 16px;
+}
+
+.superclub-pc__tile--t5 .superclub-pc__tile-cat {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  text-transform: capitalize;
+  color: #fbbf24;
+}
+
+.superclub-pc__tile--t5 .superclub-pc__tile-title {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 18.75px;
+  color: #fff;
+}
+
+.superclub-pc__tile--t5 .superclub-pc__tile-sub {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: normal;
+  color: #cbd5e1;
+}
+
+/* Tile 10 — Figma 4558:17479 */
+.superclub-pc__tile--t10 {
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+  background: #0b111c;
+}
+
+.superclub-pc__tile--t10 .superclub-pc__tile-grad-a {
+  background: linear-gradient(135deg, rgba(47, 210, 176, 0.35) 0%, rgba(124, 58, 237, 0.08) 100%);
+}
+
+.superclub-pc__tile--t10 .superclub-pc__tile-grad-b {
+  top: 30.25%;
+  bottom: 0.63%;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to top, rgba(9, 14, 23, 0.95) 0%, rgba(9, 14, 23, 0.3) 60%, rgba(9, 14, 23, 0) 100%);
+}
+
+.superclub-pc__tile--t10 .superclub-pc__tile-ghost {
+  opacity: 0.06;
+}
+
+.superclub-pc__tile--t10 .superclub-pc__tile-body {
+  padding: 16px;
+}
+
+.superclub-pc__tile--t10 .superclub-pc__tile-cat {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.superclub-pc__tile--t10 .superclub-pc__tile-title {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #f8fafc;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.superclub-pc__tile--t10 .superclub-pc__tile-sub {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: normal;
+  color: #cbd5e1;
+  opacity: 0.8;
+}
+
+/* Tile 2 — Figma 4558:17428 */
+.superclub-pc__tile--t2 {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+  background: #0b111c;
+}
+
+.superclub-pc__tile--t2 .superclub-pc__tile-grad-a {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.6) 0%, rgba(218, 193, 90, 0.6) 100%);
+}
+
+.superclub-pc__tile--t2 .superclub-pc__tile-grad-b {
+  background: linear-gradient(to top, rgba(9, 14, 23, 0.95) 0%, rgba(9, 14, 23, 0.4) 50%, rgba(9, 14, 23, 0) 100%);
+}
+
+.superclub-pc__tile--t2 .superclub-pc__tile-ghost {
+  opacity: 0.05;
+}
+
+.superclub-pc__tile--t2 .superclub-pc__tile-body {
+  padding: 16px;
+}
+
+.superclub-pc__tile--t2 .superclub-pc__tile-cat {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.superclub-pc__tile--t2 .superclub-pc__tile-title {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 20.4px;
+  color: #f8fafc;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.superclub-pc__tile--t2 .superclub-pc__tile-sub {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: normal;
+  color: #cbd5e1;
+  opacity: 0.9;
+}
+
+/* Tile 7 — Figma 4558:17462 */
+.superclub-pc__tile--t7 {
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+  background: #0b111c;
+}
+
+.superclub-pc__tile--t7 .superclub-pc__tile-grad-a {
+  background: linear-gradient(135deg, rgba(47, 210, 176, 0.35) 0%, rgba(124, 58, 237, 0.08) 100%);
+}
+
+.superclub-pc__tile--t7 .superclub-pc__tile-grad-b {
+  top: 30.25%;
+  bottom: 0.63%;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to top, rgba(9, 14, 23, 0.95) 0%, rgba(9, 14, 23, 0.3) 60%, rgba(9, 14, 23, 0) 100%);
+}
+
+.superclub-pc__tile--t7 .superclub-pc__tile-ghost {
+  opacity: 0.06;
+}
+
+.superclub-pc__tile--t7 .superclub-pc__tile-body {
+  padding: 16px;
+}
+
+.superclub-pc__tile--t7 .superclub-pc__tile-cat {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.superclub-pc__tile--t7 .superclub-pc__tile-title {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #f8fafc;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.superclub-pc__tile--t7 .superclub-pc__tile-sub {
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: normal;
+  color: #cbd5e1;
+  opacity: 0.8;
+}
+
+.superclub-pc__tile-media {
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.superclub-pc__tile-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.superclub-pc__tile-ghost {
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+  mix-blend-mode: overlay;
+  z-index: 1;
+}
+
+.superclub-pc__tile-ghost-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.superclub-pc__tile-grad-a,
+.superclub-pc__tile-grad-b {
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.superclub-pc__tile-grad-a {
+  z-index: 2;
+}
+
+.superclub-pc__tile-grad-b {
+  z-index: 3;
+}
+
+.superclub-pc__tile-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  z-index: 4;
+  padding: 16px;
+  pointer-events: none;
+}
+
+/* Same copy hierarchy on every fan card (shells only change border / tint). */
+.superclub-pc__tile .superclub-pc__tile-cat {
+  margin: 0 0 4px;
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.superclub-pc__tile .superclub-pc__tile-title {
+  margin: 0 0 4px;
+  max-width: 100%;
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  color: #f8fafc;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.superclub-pc__tile .superclub-pc__tile-sub {
+  margin: 0;
+  max-width: 100%;
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #cbd5e1;
+  opacity: 0.92;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Stronger bottom scrim so labels stay readable on every image (incl. meditation / Other). */
+.superclub-pc__tile .superclub-pc__tile-grad-b {
+  top: 22%;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(
+    to top,
+    rgba(9, 14, 23, 0.98) 0%,
+    rgba(9, 14, 23, 0.72) 38%,
+    rgba(9, 14, 23, 0.2) 68%,
+    rgba(9, 14, 23, 0) 100%
+  ) !important;
+}
+
+.superclub-pc__tile--custom .superclub-pc__tile-grad-b {
+  top: 18%;
+  background: linear-gradient(
+    to top,
+    rgba(9, 14, 23, 0.99) 0%,
+    rgba(9, 14, 23, 0.85) 42%,
+    rgba(9, 14, 23, 0.35) 72%,
+    rgba(9, 14, 23, 0) 100%
+  ) !important;
+}
+
+.superclub-pc__tile-bookmark {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.superclub-pc__tile-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 7;
+  box-shadow: inset 0 1px 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Figma Margin + CTA — 4558:17350 (pulled up vs NavBar; no page scroll) */
+.superclub-pc__cta-margin {
+  width: 300px;
+  max-width: 100%;
+  margin: 10px auto 0;
+  padding-top: 0;
+  padding-bottom: 4px;
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.superclub-pc__cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 300px;
+  max-width: 100%;
+  height: 40px;
+  padding: 10px 24px;
+  border-radius: 36px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-sizing: border-box;
+  color: #fff;
+  font-family: Lato, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: normal;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.superclub-pc__cta:focus-visible {
+  outline: 2px solid rgba(144, 223, 158, 0.75);
+  outline-offset: 2px;
+}
+
+.superclub-pc__cta:active {
+  transform: scale(0.99);
+}
+
+@media (max-height: 700px) {
+  .superclub-pc__copy {
+    padding-top: 10px;
+  }
+
+  .superclub-pc__headline {
+    font-size: 22px;
+    line-height: 30px;
+  }
+
+  .superclub-pc__fan.superclub-pc__fan--marquee {
+    max-height: calc(var(--pc-fan-h) * 0.88 + 20px);
+    padding: 6px 0;
+  }
+}
+
+/* Phone / mobile frame: arc peaks clip without extra top inset */
+@media (max-width: 480px) {
+  .superclub-pc__fan-wrap {
+    margin-top: 18px;
+    padding-top: 20px;
+    box-sizing: border-box;
+  }
+
+  .superclub-pc__lines {
+    top: 20px;
+    height: calc(100% - 20px);
+    min-height: calc(var(--pc-fan-h) + 14px);
+  }
+
+  .superclub-pc__fan.superclub-pc__fan--marquee {
+    margin-top: 6px;
+  }
+}
+
+/* Desktop browser: app shell is a centered 480px column — keep fan + arcs aligned to it */
+@media (min-width: 481px) {
+  .superclub-pc__fan-wrap {
+    margin-top: 20px;
+    padding-top: 22px;
+    box-sizing: border-box;
+  }
+
+  .superclub-pc__lines {
+    top: 22px;
+    height: calc(100% - 22px);
+    min-height: calc(var(--pc-fan-h) + 16px);
+  }
+
+  .superclub-pc__fan.superclub-pc__fan--marquee {
+    margin-top: 8px;
+  }
+}
+
+@media (max-width: 359px) {
+  .superclub-pc {
+    --pc-col-shift: 0px;
+    --pc-fan-w: min(432px, 138vw);
+  }
+
+  .superclub-pc__headline {
+    font-size: 22px;
+    line-height: 32px;
+  }
+}

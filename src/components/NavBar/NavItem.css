@@ -1,0 +1,148 @@
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  width: 72px;
+  height: 43px;
+  color: #FFFFFF;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nav-item__icon-wrapper {
+  position: relative;
+  width: 33px;
+  height: 33px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateY(-2px);
+}
+
+.nav-item__icon-slot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-item__lock-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: rgba(12, 36, 34, 0.92);
+  color: #f2fffc;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.nav-item__lock-badge svg {
+  display: block;
+}
+
+.nav-item--locked {
+  cursor: not-allowed;
+}
+
+.nav-item--locked .nav-item__icon {
+  opacity: 0.72;
+}
+
+.nav-item--active .nav-item__icon-wrapper {
+  transform: translateY(-11px);
+}
+
+.nav-item__circle {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.68);
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease,
+    box-shadow 0.32s ease;
+}
+
+.nav-item__circle.is-active {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+.nav-item__icon {
+  width: var(--nav-icon-size, 23px);
+  height: var(--nav-icon-size, 23px);
+  position: relative;
+  transition:
+    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.24s ease;
+}
+
+@media (display-mode: browser) {
+  .nav-item__icon {
+    width: calc(var(--nav-icon-size, 23px) - 3px);
+    height: calc(var(--nav-icon-size, 23px) - 3px);
+  }
+}
+
+.nav-item__label {
+  margin-top: 2px;
+  color: #FFF;
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 19px;
+  white-space: nowrap;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.nav-item--active .nav-item__label {
+  opacity: 0;
+  transform: translateY(9px);
+  pointer-events: none;
+}
+
+.nav-item:active:not(.nav-item--locked) .nav-item__icon {
+  transform: scale(0.94);
+}
+
+/* Remove default button focus outline and add custom */
+.nav-item:focus {
+  outline: none;
+}
+
+.nav-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

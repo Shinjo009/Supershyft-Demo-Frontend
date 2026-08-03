@@ -1,0 +1,116 @@
+/* Full bar container */
+.health-scan-navbar {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.health-scan-navbar__container {
+  display: inline-flex;
+  width: 100%;
+  height: 44px;
+  padding: 8px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 64px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(14px);
+}
+
+/* Individual tab - not selected */
+.health-scan-navbar__tab {
+  position: relative;
+  display: flex;
+  padding: 8px;
+  justify-content: center;
+  align-items: center;
+  height: 32px;
+  gap: 8px;
+  flex: 1;
+  border-radius: 24px;
+  border: 1px solid #FFF;
+  background: #000;
+  backdrop-filter: blur(2px);
+  cursor: pointer;
+  transition:
+    color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  color: #C4C4C4;
+  text-align: center;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.health-scan-navbar__tab::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 100px;
+  border: 2px solid #90DF9E;
+  filter: blur(2.5px);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.health-scan-navbar__tab:hover {
+  opacity: 0.8;
+}
+
+/* Individual tab - selected */
+.health-scan-navbar__tab--active {
+  border-radius: 24px;
+  border: 1px solid #FFF;
+  background: #000;
+  color: #FFF;
+  box-shadow: 0 4px 12px rgba(63, 181, 158, 0.18);
+  transform: translateY(-1px);
+}
+
+.health-scan-navbar__tab--active::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.health-scan-navbar__tab:not(.health-scan-navbar__tab--active) {
+  border-radius: 24px;
+  border: 0.5px solid #C9C9C9;
+  background: #000;
+  backdrop-filter: blur(2px);
+  box-shadow: none;
+  transform: translateY(0);
+}
+
+/* Responsive adjustments */
+@media (max-width: 480px) {
+  .health-scan-navbar__container {
+    padding: 6px;
+    gap: 4px;
+    height: 50px;
+  }
+
+  .health-scan-navbar__tab {
+    padding: 6px 8px;
+    height: 35px;
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 481px) and (max-width: 768px) {
+  .health-scan-navbar__tab {
+    padding: 8px 16px;
+  }
+}

@@ -1,0 +1,154 @@
+.reports-page {
+  min-height: 100vh;
+  padding: 20px 0 24px 0;
+  box-sizing: border-box;
+}
+
+.reports-page__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  position: relative;
+  top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.reports-page__back-btn {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.reports-page__back-btn:hover {
+  opacity: 0.8;
+}
+
+.reports-page__back-btn svg {
+  width: 100%;
+  height: 100%;
+}
+
+.reports-page__title {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.1px;
+}
+
+.reports-page__empty {
+  margin: 48px 44px 0 44px;
+  padding: 0 8px;
+  color: rgba(255, 255, 255, 0.72);
+  font-family: Lato, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.reports-page__list {
+  margin-top: 30px;
+  padding-left: 44px;
+  padding-right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.reports-page__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.reports-page__row-btn {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.reports-page__row-btn:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.reports-page__row-btn:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.reports-page__open-icon {
+  margin-left: auto;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.reports-page__pdf-icon {
+  display: block;
+  flex-shrink: 0;
+  width: 28px;
+  height: 35px;
+}
+
+.reports-page__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reports-page__name {
+  margin: 0;
+  color: #fff;
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.1px;
+}
+
+.reports-page__date {
+  margin: 0;
+  color: #baabab;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 300;
+  line-height: 12px;
+}
+
+.reports-page__delete-btn {
+  margin-left: auto;
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  border: none;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}

@@ -1,0 +1,3020 @@
+.health-assessment-page {
+  height: 100vh;
+  width: 100%;
+  box-sizing: border-box;
+  padding-top: 56px;
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+.health-assessment-page__header {
+  display: grid;
+  grid-template-columns: 24px 1fr 24px;
+  align-items: center;
+  padding: 0 22px;
+}
+
+.health-assessment-page__back {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.health-assessment-page__header-spacer {
+  width: 24px;
+  height: 24px;
+}
+
+.health-assessment-page__title {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 24px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.12px;
+}
+
+.health-assessment-page__timeline-wrap {
+  flex: 1;
+  padding: 35px 48px;
+  box-sizing: border-box;
+}
+
+.health-assessment-page__timeline {
+  width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  position: relative;
+  touch-action: none;
+  --node-size: 105px;
+  --node-radius: 52.5px;
+  --side-gap: 38px;
+  --side-offset: calc(var(--node-radius) + var(--side-gap));
+  --y0: var(--node-radius);
+  --step-y: calc((100% - var(--node-size)) / 4);
+  --y1: calc(var(--y0) + var(--step-y));
+  --y2: calc(var(--y1) + var(--step-y));
+  --y3: calc(var(--y2) + var(--step-y));
+  --y4: calc(var(--y3) + var(--step-y));
+  --line-top: calc(var(--y0) + var(--node-radius));
+  --line-bottom: calc(var(--y4) - var(--node-radius));
+}
+
+.health-assessment-page__line-base,
+.health-assessment-page__line-glow {
+  position: absolute;
+  left: 50%;
+  top: var(--line-top);
+  transform: translateX(-50%);
+  border-radius: 100px;
+}
+
+.health-assessment-page__line-segment {
+  transform: translateX(-50%);
+}
+
+.health-assessment-page__line-base {
+  width: 1px;
+  height: calc(var(--line-bottom) - var(--line-top));
+  background: #c4c4c4;
+  filter: drop-shadow(4px 4px 100px #90df9e);
+}
+
+.health-assessment-page__line-glow {
+  width: 3px;
+  height: calc(var(--line-end-y) - var(--line-top));
+  background: #85e5a5;
+  filter: drop-shadow(0 0 10px #90df9e);
+  transition: height 320ms ease;
+}
+
+.health-assessment-page__dot-base {
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 100px;
+  background: #c4c4c4;
+  box-shadow: 0 0 8px 0 #c4c4c4;
+}
+
+.health-assessment-page__dot-glow {
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 100px;
+  background: #90df9e;
+  box-shadow: 0 0 10px 0 #90df9e;
+}
+
+.health-assessment-page__segment-dot-glow {
+  position: absolute;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 100px;
+  background: #90df9e;
+  box-shadow: 0 0 10px 0 #90df9e;
+}
+
+.dot--1 {
+  top: var(--y1);
+}
+
+.dot--2 {
+  top: var(--y2);
+}
+
+.dot--3 {
+  top: var(--y3);
+}
+
+.seg-dot--0 {
+  top: calc((var(--y0) + var(--y1)) / 2);
+}
+
+.seg-dot--1 {
+  top: calc((var(--y1) + var(--y2)) / 2);
+}
+
+.seg-dot--2 {
+  top: calc((var(--y2) + var(--y3)) / 2);
+}
+
+.seg-dot--3 {
+  top: calc((var(--y3) + var(--y4)) / 2);
+}
+
+.health-assessment-page__branch,
+.health-assessment-page__branch-glow {
+  position: absolute;
+  height: 1px;
+  background: #c4c4c4;
+  filter: drop-shadow(4px 4px 100px #90df9e);
+}
+
+.health-assessment-page__branch-glow {
+  height: 3px;
+  background: #85e5a5;
+  filter: drop-shadow(0 0 10px #90df9e);
+}
+
+.branch--left-1 {
+  width: var(--side-gap);
+  left: calc(50% - var(--side-gap));
+  top: var(--y1);
+}
+
+.branch--right-2 {
+  width: var(--side-gap);
+  left: 50%;
+  top: var(--y2);
+}
+
+.branch--left-3 {
+  width: var(--side-gap);
+  left: calc(50% - var(--side-gap));
+  top: var(--y3);
+}
+
+.health-assessment-page__circle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 105px;
+  height: 105px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: all 260ms ease;
+}
+
+.health-assessment-page__circle--completed {
+  background: rgba(0, 0, 0, 0);
+  border: 1px solid #a7e4bb;
+  -webkit-filter: drop-shadow(0 0 15px #90df9e);
+  filter: drop-shadow(0 0 15px #90df9e);
+  box-shadow: 0 0 15px rgba(144, 223, 158, 0.9);
+}
+
+.health-assessment-page__circle--active-glow {
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(167, 228, 187, 0.9);
+  -webkit-filter: none;
+  filter: none;
+  box-shadow: 0 0 0 1px rgba(167, 228, 187, 0.35), 0 0 15px rgba(144, 223, 158, 0.9);
+}
+
+.health-assessment-page__circle--button {
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+.health-assessment-page__active-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.health-assessment-page__active-circle,
+.health-assessment-page__active-pill {
+  transition: transform 1600ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  will-change: transform;
+}
+
+.health-assessment-page__active-circle.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) translateY(0);
+}
+
+.health-assessment-page__active-circle.is-hidden {
+  opacity: 1;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -50%) translateY(14px);
+}
+
+.health-assessment-page__active-pill.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) translateY(0);
+}
+
+.health-assessment-page__active-pill.is-hidden {
+  opacity: 1;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -50%) translateY(14px);
+}
+
+.health-assessment-page__pill {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 264px;
+  height: 88px;
+  border: 1px solid #a7e4bb;
+  border-radius: 100px;
+  background-color: transparent;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  padding: 0 20px 0 0;
+  cursor: pointer;
+  box-sizing: border-box;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+.health-assessment-page__pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 15px rgba(144, 223, 158, 0.9);
+  pointer-events: none;
+}
+
+.health-assessment-page__pill-left {
+  margin-left: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.health-assessment-page__icon {
+  width: 32px;
+  height: 32px;
+  aspect-ratio: 1 / 1;
+  display: block;
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.health-assessment-page__icon--family {
+  width: 28px;
+  height: 28px;
+}
+
+.health-assessment-page__step-label {
+  margin-top: 4px;
+  color: #fff;
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  white-space: pre-line;
+}
+
+.health-assessment-page__detail-text {
+  flex: 1;
+  min-width: 0;
+  margin-left: 20px;
+  color: #bbb;
+  font-family: Lato;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.055px;
+  text-align: left;
+  white-space: normal;
+}
+
+.health-assessment-page__arrow {
+  width: 26px;
+  height: 26px;
+  margin-left: 20px;
+  margin-right: 0;
+  flex-shrink: 0;
+}
+
+/* Merged questionnaire styles into HealthAssessmentPage */
+
+.anthropometry-page {
+  min-height: 100vh;
+  padding: 12px 0 90px 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.anthropometry-page__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  position: relative;
+  top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.anthropometry-page__back {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.anthropometry-page__title {
+  margin: 0;
+  color: #FFF;
+  text-align: center;
+  font-family: Lato;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.1px;
+}
+
+.anthropometry-page__header-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+  display: block;
+  margin-left: auto;
+}
+
+.anthropometry-page__header-spacer {
+  flex: 1;
+}
+
+.anthropometry-page__subtitle {
+  margin: 13px 16px 0 16px;
+  color: #c4c4c4;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.anthropometry-page__content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 16px;
+  transform: translateY(-20px);
+}
+
+.anthropometry-page__question {
+  margin: 14px 0 0 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.075px;
+}
+
+.anthropometry-page__question--mid {
+  margin-top: 20px;
+}
+
+.anthropometry-page__question--low {
+  margin-top: 16px;
+}
+
+.anthropometry-page__question-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.anthropometry-page__question-row--low {
+  margin-top: 16px;
+}
+
+.anthropometry-page__question--inline {
+  margin-top: 0;
+}
+
+.anthropometry-page__info-btn {
+  position: absolute;
+  right: 45px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.anthropometry-page__info-btn svg {
+  display: block;
+}
+
+.anthropometry-page__waist-info-gif {
+  width: 200px;
+  height: 200px;
+  margin-top: 18px;
+  aspect-ratio: 1 / 1;
+  background-position: 50%;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.anthropometry-page__waist-info-popup {
+  z-index: 120;
+}
+
+.anthropometry-page__waist-info-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 119;
+}
+
+.anthropometry-page__box {
+  margin: 12px 45px 0 45px;
+  border-radius: 16px;
+  border: 0.838px solid rgba(221, 219, 219, 0.1);
+  background: rgba(4, 251, 206, 0.05);
+  position: relative;
+  overflow: hidden;
+}
+
+.anthropometry-page__height-box {
+  height: 144px;
+  padding: 28px 16px 10px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.anthropometry-page__weight-box {
+  height: 144px;
+  padding: 18px 16px 10px 16px;
+}
+
+.anthropometry-page__waist-box {
+  height: 144px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.anthropometry-page__unit-wrap {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+}
+
+.anthropometry-page__unit {
+  display: inline-flex;
+  height: 17.6px;
+  padding: 4px 8px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  background: rgba(136, 136, 136, 0.2);
+  color: #fff;
+  font-family: Lato;
+  font-size: 10px;
+  border: none;
+  cursor: pointer;
+}
+
+.anthropometry-page__unit-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  display: inline-flex;
+  width: 55px;
+  height: 61px;
+  padding: 4px 8px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: rgba(136, 136, 136, 0.20);
+  border: none;
+  border-radius: 8px;
+  list-style: none;
+  margin: 0;
+  box-sizing: border-box;
+  z-index: 20;
+}
+
+.anthropometry-page__unit-menu li {
+  width: 100%;
+}
+
+.anthropometry-page__unit-option {
+  display: block;
+  width: 100%;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  color: #fff;
+  font-family: Lato;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.anthropometry-page__unit-option.is-active {
+  color: #fff;
+  font-weight: 400;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.20);
+}
+
+.anthropometry-page__unit-option:hover {
+  background: rgba(0, 0, 0, 0.20);
+  border-radius: 4px;
+}
+
+.anthropometry-page__unit-arrow {
+  display: inline-flex;
+  width: 10px;
+  height: 7px;
+  align-items: center;
+  justify-content: center;
+}
+
+.anthropometry-page__faded {
+  color: rgba(255, 255, 255, 0.3);
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 25.38px;
+}
+
+.anthropometry-page__faded--inline {
+  min-width: 24px;
+}
+
+.anthropometry-page__faded--near {
+  font-size: 20px;
+}
+
+.anthropometry-page__faded--far {
+  font-size: 16px;
+}
+
+.anthropometry-page__row-centered {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.anthropometry-page__arrow-wrap {
+  width: 13px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.anthropometry-page__selected-box {
+  display: inline-flex;
+  padding: 8px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  box-sizing: border-box;
+}
+
+.anthropometry-page__selected-box--height {
+  width: 52px;
+}
+
+.anthropometry-page__selected-box--weight {
+  position: absolute;
+  left: 50%;
+  top: 55px;
+  transform: translateX(-50%);
+  width: 64px;
+  min-width: 64px;
+}
+
+.anthropometry-page__weight-dial-stack {
+  position: relative;
+  width: 100%;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.anthropometry-page__weight-dial-display {
+  color: #fff;
+  text-align: center;
+  font-family: "DM Sans", sans-serif;
+  font-size: 24px !important;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 25.38px;
+  pointer-events: none;
+}
+
+.anthropometry-page__weight-dial-display--empty {
+  color: #bbb;
+  font-weight: 400;
+}
+
+.anthropometry-page__selected-value,
+.anthropometry-page__height-dual-input,
+.anthropometry-followup-page__selected-value,
+.anthropometry-followup-page__fat-value {
+  color: #FFF;
+  text-align: center;
+  font-family: "DM Sans", sans-serif;
+  font-size: 24px !important;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 25.38px;
+}
+
+.anthropometry-page__weight-dial-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: text;
+  color: transparent;
+  caret-color: #fff;
+  text-align: center;
+  font-family: "DM Sans", sans-serif;
+  font-size: 24px !important;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 25.38px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.anthropometry-page__dial {
+  width: 191.999px;
+  height: 109.124px;
+  margin: 2px auto 0;
+  display: block;
+  object-fit: contain;
+}
+
+.anthropometry-page__indicator {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 25px;
+}
+
+.anthropometry-page__indicator-needle {
+  transition: transform 1600ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.anthropometry-page__waist-row {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.anthropometry-page__arrow-vertical {
+  width: 13px;
+  height: 15px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.anthropometry-page__arrow-vertical--top {
+  top: 18px;
+}
+
+.anthropometry-page__arrow-vertical--bottom {
+  bottom: 14px;
+}
+
+.anthropometry-page__arrow-below {
+  width: 13px;
+  height: 15px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.anthropometry-page__continue {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  bottom: 40px;
+  width: calc(100% - 40px);
+  display: flex;
+  height: 40px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.28px;
+  cursor: pointer;
+}
+
+.anthropometry-page__height-dual-boxes {
+  display: grid;
+  grid-template-columns: 44px 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.anthropometry-page__selected-box--height-dual {
+  position: relative;
+  width: 44px;
+  min-width: 44px;
+  height: 52px;
+  padding: 6px;
+  gap: 0;
+}
+
+.anthropometry-page__height-dual-scroll {
+  touch-action: none;
+}
+
+.anthropometry-page__height-dual-input {
+  width: 100%;
+  height: 24px;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.anthropometry-page__height-dual-mark {
+  position: absolute;
+  left: calc(50% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #FFF;
+  text-align: center;
+  font-family: "DM Sans", sans-serif;
+  font-size: 24px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 25.38px;
+}
+
+.anthropometry-page__height-dual-mark--double {
+  left: calc(50% + 7px);
+}
+
+.anthropometry-page__height-dual-input::-webkit-outer-spin-button,
+.anthropometry-page__height-dual-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.anthropometry-page__height-dual-faded-row {
+  display: grid;
+  grid-template-columns: 44px 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.anthropometry-page__height-dual-faded-cell {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.anthropometry-page__weight-dial-input::placeholder {
+  color: #fff;
+  opacity: 1;
+}
+
+.anthropometry-page__weight-dial-input::-webkit-outer-spin-button,
+.anthropometry-page__weight-dial-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.anthropometry-page__waist-h-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+
+
+.anthropometry-followup-page {
+  min-height: 100vh;
+  padding: 12px 0 90px 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.anthropometry-followup-page__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  position: relative;
+  top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.anthropometry-followup-page__back {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.anthropometry-followup-page__title {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.1px;
+}
+
+.anthropometry-followup-page__header-spacer {
+  flex: 1;
+}
+
+.anthropometry-followup-page__header-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+  display: block;
+  margin-left: auto;
+}
+
+.anthropometry-followup-page__subtitle {
+  margin: 13px 16px 0 16px;
+  color: #c4c4c4;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.anthropometry-followup-page__content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.anthropometry-followup-page__question {
+  margin: 0;
+  color: #FFF;
+  text-align: center;
+  font-family: Lato;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.075px;
+}
+
+.anthropometry-followup-page__question--hip {
+  margin-top: 16px;
+}
+
+.anthropometry-followup-page__question-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.anthropometry-followup-page__question-row--hip {
+  margin-top: 16px;
+}
+
+.anthropometry-followup-page__question--inline {
+  margin-top: 0;
+}
+
+.anthropometry-followup-page__info-btn {
+  position: absolute;
+  right: 45px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.anthropometry-followup-page__info-btn svg {
+  display: block;
+}
+
+.anthropometry-followup-page__question--fat {
+  margin-top: 20px;
+}
+
+.anthropometry-followup-page__box {
+  margin: 12px 45px 0 45px;
+  border-radius: 16px;
+  border: 0.838px solid rgba(221, 219, 219, 0.1);
+  background: rgba(4, 251, 206, 0.05);
+  position: relative;
+  overflow: hidden;
+}
+
+.anthropometry-followup-page__hip-box {
+  height: 144px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.anthropometry-followup-page__fat-box {
+  height: 144px;
+  padding: 14px 12px 12px 12px;
+}
+
+.anthropometry-followup-page__unit-wrap {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+}
+
+.anthropometry-followup-page__unit {
+  display: inline-flex;
+  height: 17.6px;
+  padding: 4px 8px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  background: rgba(136, 136, 136, 0.2);
+  color: #fff;
+  font-family: Lato;
+  font-size: 10px;
+  border: none;
+  cursor: pointer;
+}
+
+.anthropometry-followup-page__unit-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  display: inline-flex;
+  width: 55px;
+  height: 61px;
+  padding: 4px 8px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: rgba(136, 136, 136, 0.20);
+  border: none;
+  border-radius: 8px;
+  list-style: none;
+  margin: 0;
+  box-sizing: border-box;
+  z-index: 20;
+}
+
+.anthropometry-followup-page__unit-menu li {
+  width: 100%;
+}
+
+.anthropometry-followup-page__unit-option {
+  display: block;
+  width: 100%;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  color: #fff;
+  font-family: Lato;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.anthropometry-followup-page__unit-option.is-active {
+  color: #fff;
+  font-weight: 400;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.20);
+}
+
+.anthropometry-followup-page__unit-option:hover {
+  background: rgba(0, 0, 0, 0.20);
+  border-radius: 4px;
+}
+
+.anthropometry-followup-page__unit-arrow {
+  display: inline-flex;
+  width: 10px;
+  height: 7px;
+  align-items: center;
+  justify-content: center;
+}
+
+.anthropometry-followup-page__arrow-vertical {
+  width: 13px;
+  height: 15px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.anthropometry-followup-page__arrow-vertical--top {
+  top: 18px;
+}
+
+.anthropometry-followup-page__arrow-below {
+  width: 13px;
+  height: 15px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.anthropometry-followup-page__hip-row {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.anthropometry-followup-page__hip-h-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.anthropometry-followup-page__arrow-wrap {
+  width: 13px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.anthropometry-followup-page__faded {
+  min-width: 24px;
+  color: rgba(255, 255, 255, 0.3);
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 25.38px;
+}
+
+.anthropometry-followup-page__faded--near {
+  font-size: 20px;
+}
+
+.anthropometry-followup-page__faded--far {
+  font-size: 16px;
+}
+
+.anthropometry-followup-page__selected-box {
+  display: inline-flex;
+  min-width: 52px;
+  padding: 8px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0);
+}
+
+.anthropometry-followup-page__fat-value {
+  margin-top: 14px;
+}
+
+.anthropometry-followup-page__fat-slider-wrap {
+  position: relative;
+  margin-top: 24px;
+  margin-left: 12px;
+  margin-right: 12px;
+  width: calc(100% - 24px);
+  height: 24px;
+  border-radius: 100px;
+  border: 1px solid rgba(204, 32, 59, 0.8);
+  background: rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.anthropometry-followup-page__hip-info-gif {
+  width: 200px;
+  height: 200px;
+  margin-top: 18px;
+  aspect-ratio: 1 / 1;
+  background-position: 50%;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.anthropometry-followup-page__hip-info-popup {
+  z-index: 120;
+}
+
+.anthropometry-followup-page__fat-slider-wrap::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc((100% - var(--fat-thumb-size, 14px)) * var(--fat-progress, 0.6154) + var(--fat-thumb-size, 14px) + var(--fat-red-edge-offset, 4px));
+  background: rgba(204, 32, 59, 0.85);
+  border-radius: 100px;
+  pointer-events: none;
+}
+
+.anthropometry-followup-page__fat-slider {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  border: none;
+  border-radius: 100px;
+  background: transparent;
+  outline: none;
+}
+
+.anthropometry-followup-page__fat-slider::-webkit-slider-runnable-track {
+  height: 24px;
+  border-radius: 100px;
+  background: transparent;
+}
+
+.anthropometry-followup-page__fat-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f5f5f5;
+  border: none;
+  margin-top: 4px;
+  box-shadow: 0 0 0 2px rgba(204, 32, 59, 0.6);
+}
+
+.anthropometry-followup-page__fat-slider::-moz-range-track {
+  height: 24px;
+  border-radius: 100px;
+  border: none;
+  background: transparent;
+}
+
+.anthropometry-followup-page__fat-slider::-moz-range-progress {
+  height: 24px;
+  border-radius: 100px;
+  background: transparent;
+}
+
+.anthropometry-followup-page__fat-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f5f5f5;
+  border: none;
+  box-shadow: 0 0 0 2px rgba(204, 32, 59, 0.6);
+}
+
+.anthropometry-followup-page__skip {
+  align-self: center;
+  margin-top: 30px;
+  border: none;
+  background: none;
+  color: #bbb;
+  font-family: Lato;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.07px;
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-skip-ink: none;
+  text-decoration-thickness: auto;
+  text-underline-offset: auto;
+  text-underline-position: from-font;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.anthropometry-followup-page__done {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  bottom: 40px;
+  width: calc(100% - 40px);
+  display: flex;
+  height: 40px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.28px;
+  cursor: pointer;
+}
+
+
+.family-history-page {
+  min-height: 100vh;
+  padding: 12px 0 20px 0;
+  box-sizing: border-box;
+}
+
+.family-history-page__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.family-history-page__back {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.family-history-page__title {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 19px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.095px;
+}
+
+.family-history-page__header-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+  display: block;
+  margin-left: auto;
+}
+
+.family-history-page__subtitle {
+  margin: 17px 16px 0 16px;
+  color: #c4c4c4;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.family-history-page__stack-wrap {
+  margin: 141px 16px 0 16px;
+  position: relative;
+  padding-bottom: var(--stack-space, 36px);
+}
+
+.family-history-page__card {
+  display: flex;
+  padding: 24px 16px;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  align-self: stretch;
+  border-radius: 8px;
+  background: linear-gradient(123deg, rgba(66, 207, 254, 0.20) 0.06%, rgba(170, 218, 255, 0.20) 99.94%);
+  border: 0.8px solid rgba(221, 219, 219, 0.12);
+  position: relative;
+  z-index: 3;
+  animation: questionnaire-card-enter 620ms cubic-bezier(0.19, 1, 0.22, 1);
+  will-change: transform, opacity;
+}
+
+.family-history-page__card > * {
+  animation: questionnaire-card-content-enter 520ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.family-history-page__progress {
+  margin-top: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  background: linear-gradient(90deg, #fff 0%, #ccc 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.family-history-page__progress-main {
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.06px;
+}
+
+.family-history-page__progress-sub {
+  font-family: Lato;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.05px;
+}
+
+.family-history-page__question {
+  margin: 0;
+  width: 100%;
+  text-align: left;
+  color: #fff;
+  font-family: Lato;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.075px;
+}
+
+.question-required-mark {
+  margin-left: 4px;
+  color: #ff667d;
+  font-weight: 700;
+}
+
+.anthropometry-page__required-hint {
+  margin-left: 2px;
+  color: #ff667d;
+  font-family: Lato, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.075px;
+}
+
+.anthropometry-page__question--invalid {
+  color: #fff;
+}
+
+.anthropometry-page__box--invalid {
+  outline: 1px solid rgba(255, 102, 125, 0.65);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+@keyframes questionnaire-card-shake {
+  0% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+  100% { transform: translateX(0); }
+}
+
+.family-history-page__card.is-shaking,
+.lifestyle-habits-page__card.is-shaking,
+.nutrition-log-page__card.is-shaking {
+  animation: questionnaire-card-shake 340ms ease-in-out;
+}
+
+.family-history-page__question-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.family-history-page__info-btn {
+  width: 14px;
+  height: 14px;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.family-history-page__helper {
+  margin: -12px 0 0 0;
+  width: 100%;
+  color: #bbb;
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.06px;
+}
+
+.family-history-page__chips {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.family-history-page__chips--multi {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.family-history-page__chip {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 10px;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  border-radius: 24px;
+  border: 0.5px solid rgba(160, 170, 176, 0.50);
+  background: transparent;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.family-history-page__chip--selected {
+  border: 0.5px solid #D0D0D0;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(102, 186, 201, 0.75) 0%, rgba(32, 70, 97, 0.50) 100%);
+}
+
+.family-history-page__chip--full {
+  grid-column: 1 / -1;
+}
+
+.family-history-page__chip span {
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.family-history-page__text-input-wrap {
+  width: 100%;
+}
+
+.family-history-page__text-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 0.5px solid rgba(160, 170, 176, 0.5);
+  background: rgba(0, 0, 0, 0.15);
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.family-history-page__text-input::placeholder {
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.family-history-page__text-input:focus {
+  outline: none;
+  border-color: rgba(208, 208, 208, 0.95);
+  box-shadow: 0 0 0 2px rgba(82, 177, 193, 0.18);
+}
+
+.family-history-page__other-input-wrap {
+  width: 100%;
+  margin-top: -8px;
+  border-radius: 24px;
+  border: 0.5px solid rgba(160, 170, 176, 0.5);
+  background: rgba(0, 0, 0, 0.12);
+  padding: 10px 14px;
+  box-sizing: border-box;
+}
+
+.family-history-page__other-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid rgba(196, 196, 196, 0.8);
+  background: transparent;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  padding: 0 0 6px;
+}
+
+.family-history-page__other-input::placeholder {
+  color: rgba(196, 196, 196, 0.85);
+}
+
+.family-history-page__other-input:focus {
+  outline: none;
+}
+
+.family-history-page__tick {
+  width: 12px;
+  height: 12px;
+}
+
+.family-history-page__stack-card {
+  position: absolute;
+  height: 18px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(123deg, rgba(9, 187, 246, 0.10) 0.06%, rgba(19, 142, 236, 0.10) 99.94%);
+  border: 0.8px solid rgba(221, 219, 219, 0.12);
+}
+
+.family-history-page__stack-card--one {
+  left: 10px;
+  right: 10px;
+  top: calc(100% - var(--stack-space, 36px));
+  z-index: 2;
+}
+
+.family-history-page__stack-card--two {
+  left: 20px;
+  right: 20px;
+  top: calc(100% - var(--stack-space, 36px) + 18px);
+  z-index: 1;
+}
+
+.family-history-page__swipe-hint {
+  margin: 12px 0 0 0;
+  text-align: center;
+  color: #bbb;
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.06px;
+}
+
+.family-history-page__done {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  bottom: 40px;
+  width: calc(100% - 40px);
+  display: flex;
+  height: 40px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.32px;
+  cursor: pointer;
+}
+
+.family-history-page__info-popup {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: none;
+  display: flex;
+  width: 100vw;
+  max-width: none;
+  height: 285px;
+  padding: 20px 20px 40px 20px;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 24px 24px 0 0;
+  border: 1px solid rgba(153, 153, 153, 0.5);
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(8px);
+  box-sizing: border-box;
+  z-index: 30;
+}
+
+.family-history-page__info-handle {
+  width: 50px;
+  height: 1px;
+  background: rgba(204, 204, 204, 0.5);
+  margin-top: -2px;
+}
+
+.family-history-page__info-close {
+  position: absolute;
+  top: 20px;
+  right: 30px;
+  width: 16px;
+  height: 16px;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.family-history-page__info-list {
+  width: 100%;
+  margin: 30px 0 0 0;
+  padding-left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style-type: disc;
+  list-style-position: outside;
+}
+
+.family-history-page__info-list li {
+  color: #ccc;
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 300;
+  line-height: 15px;
+}
+
+
+.lifestyle-habits-page {
+  min-height: 100vh;
+  padding: 12px 0 20px 0;
+  box-sizing: border-box;
+}
+
+.lifestyle-habits-page__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.lifestyle-habits-page__back {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.lifestyle-habits-page__title {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 19px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.095px;
+}
+
+.lifestyle-habits-page__header-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+  display: block;
+  margin-left: auto;
+}
+
+.lifestyle-habits-page__subtitle {
+  margin: 17px 16px 0 16px;
+  color: #c4c4c4;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.lifestyle-habits-page__stack-wrap {
+  margin: 141px 16px 0 16px;
+  position: relative;
+  padding-bottom: var(--stack-space, 36px);
+}
+
+.lifestyle-habits-page__card {
+  display: flex;
+  padding: 24px 16px;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  align-self: stretch;
+border-radius: 8px;
+background: linear-gradient(118deg, rgba(124, 58, 237, 0.14) 0.01%, rgba(144, 223, 158, 0.20) 99.99%);  border: 0.8px solid rgba(221, 219, 219, 0.12);
+  position: relative;
+  z-index: 3;
+  animation: questionnaire-card-enter 620ms cubic-bezier(0.19, 1, 0.22, 1);
+  will-change: transform, opacity;
+}
+
+.lifestyle-habits-page__card > * {
+  animation: questionnaire-card-content-enter 520ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.lifestyle-habits-page__progress {
+  margin-top: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  background: linear-gradient(90deg, #fff 0%, #ccc 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.lifestyle-habits-page__progress-main {
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.06px;
+}
+
+.lifestyle-habits-page__progress-sub {
+  font-family: Lato;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.05px;
+}
+
+.lifestyle-habits-page__question-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lifestyle-habits-page__question {
+  margin: 0;
+  width: 100%;
+  text-align: left;
+  color: #fff;
+  font-family: Lato;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.075px;
+}
+
+.lifestyle-habits-page__info-btn {
+  width: 14px;
+  height: 14px;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.lifestyle-habits-page__helper {
+  margin: -12px 0 0 0;
+  width: 100%;
+  color: #bbb;
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.06px;
+}
+
+.lifestyle-habits-page__walking-box {
+  width: 100%;
+  margin-top: -8px;
+  min-height: 144px;
+  padding: 12px 16px 16px;
+  border-radius: 16px;
+  border: 0.838px solid rgba(221, 219, 219, 0.12);
+  background: linear-gradient(145deg, rgba(124, 58, 237, 0.12) 0%, rgba(0, 0, 0, 0.2) 45%, rgba(144, 223, 158, 0.1) 100%);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: visible;
+}
+
+.lifestyle-habits-page__walking-box .anthropometry-followup-page__unit-wrap {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+}
+
+.lifestyle-habits-page__walking-box .anthropometry-followup-page__unit {
+  max-width: min(148px, 42vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lifestyle-habits-page__walking-box .anthropometry-followup-page__unit-menu {
+  width: auto;
+  min-width: min(200px, calc(100vw - 120px));
+  height: auto;
+}
+
+.lifestyle-habits-page__walking-h-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.lifestyle-habits-page__walking-arrow-wrap {
+  width: 13px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lifestyle-habits-page__walking-faded {
+  min-width: 24px;
+  color: rgba(255, 255, 255, 0.28);
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 25.38px;
+}
+
+.lifestyle-habits-page__walking-faded--near {
+  font-size: 20px;
+}
+
+.lifestyle-habits-page__walking-faded--far {
+  font-size: 16px;
+}
+
+.lifestyle-habits-page__walking-selected-box {
+  display: inline-flex;
+  min-width: 52px;
+  padding: 8px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(124, 58, 237, 0.14);
+}
+
+.lifestyle-habits-page__walking-selected-value {
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.lifestyle-habits-page__chips {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.lifestyle-habits-page__chip {
+  display: flex;
+  min-height: 34px;
+  padding: 4px 10px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+  border: 0.5px solid rgba(160, 170, 176, 0.50);
+  background: transparent;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.lifestyle-habits-page__chip--full {
+  grid-column: 1 / -1;
+}
+
+.lifestyle-habits-page__chip--selected {
+  border: 0.5px solid #D0D0D0;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(238, 134, 176, 0.40) 21.15%, rgba(54, 39, 61, 0.40) 100%);
+}
+
+.lifestyle-habits-page__chip span {
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.lifestyle-habits-page__text-input-wrap {
+  width: 100%;
+}
+
+.lifestyle-habits-page__text-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 0.5px solid rgba(160, 170, 176, 0.5);
+  background: rgba(0, 0, 0, 0.15);
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.lifestyle-habits-page__text-input::placeholder {
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.lifestyle-habits-page__text-input:focus {
+  outline: none;
+  border-color: rgba(208, 208, 208, 0.95);
+  box-shadow: 0 0 0 2px rgba(238, 134, 176, 0.17);
+}
+
+.lifestyle-habits-page__other-input-wrap {
+  width: 100%;
+  margin-top: -8px;
+  border-radius: 24px;
+  border: 0.5px solid rgba(160, 170, 176, 0.5);
+  background: rgba(0, 0, 0, 0.12);
+  padding: 10px 14px;
+  box-sizing: border-box;
+}
+
+.lifestyle-habits-page__other-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid rgba(196, 196, 196, 0.8);
+  background: transparent;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  padding: 0 0 6px;
+}
+
+.lifestyle-habits-page__other-input::placeholder {
+  color: rgba(196, 196, 196, 0.85);
+}
+
+.lifestyle-habits-page__other-input:focus {
+  outline: none;
+}
+
+.lifestyle-habits-page__tick {
+  width: 12px;
+  height: 12px;
+}
+
+.lifestyle-habits-page__stack-card {
+  position: absolute;
+  height: 18px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(118deg, rgba(124, 58, 237, 0.14) 0.01%, rgba(144, 223, 158, 0.20) 99.99%);
+  border: 0.8px solid rgba(221, 219, 219, 0.12);
+}
+
+.lifestyle-habits-page__stack-card--one {
+  left: 10px;
+  right: 10px;
+  top: calc(100% - var(--stack-space, 36px));
+  z-index: 2;
+}
+
+.lifestyle-habits-page__stack-card--two {
+  left: 20px;
+  right: 20px;
+  top: calc(100% - var(--stack-space, 36px) + 18px);
+  z-index: 1;
+}
+
+.lifestyle-habits-page__swipe-hint {
+  margin: 12px 0 0 0;
+  text-align: center;
+  color: #bbb;
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.06px;
+}
+
+.lifestyle-habits-page__done {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  bottom: 40px;
+  width: calc(100% - 40px);
+  display: flex;
+  height: 40px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.32px;
+  cursor: pointer;
+}
+
+.lifestyle-habits-page__info-popup {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: none;
+  display: flex;
+  width: 100vw;
+  max-width: none;
+  height: 285px;
+  padding: 20px 20px 40px 20px;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 24px 24px 0 0;
+  border: 1px solid rgba(153, 153, 153, 0.5);
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(8px);
+  box-sizing: border-box;
+  z-index: 30;
+}
+
+.lifestyle-habits-page__info-handle {
+  width: 50px;
+  height: 1px;
+  background: rgba(204, 204, 204, 0.5);
+  margin-top: -2px;
+}
+
+.lifestyle-habits-page__info-close {
+  position: absolute;
+  top: 20px;
+  right: 30px;
+  width: 16px;
+  height: 16px;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.lifestyle-habits-page__info-list {
+  width: 100%;
+  margin: 30px 0 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style-type: disc;
+  list-style-position: outside;
+}
+
+.lifestyle-habits-page__info-list li {
+  color: #ccc;
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 300;
+  line-height: 15px;
+}
+
+
+.nutrition-log-page {
+  min-height: 100vh;
+  padding: 12px 0 20px 0;
+  box-sizing: border-box;
+}
+
+.nutrition-log-page__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.nutrition-log-page__back {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.nutrition-log-page__title {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 19px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.095px;
+}
+
+.nutrition-log-page__header-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+  display: block;
+  margin-left: auto;
+}
+
+.nutrition-log-page__subtitle {
+  margin: 17px 20px 0 20px;
+  color: #c4c4c4;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.nutrition-log-page__stack-wrap {
+  margin: 141px 16px 0 16px;
+  position: relative;
+  padding-bottom: var(--stack-space, 36px);
+}
+
+.nutrition-log-page__card {
+  display: flex;
+  padding: 24px 16px;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  align-self: stretch;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(12, 31, 51, 0.40) 0%, rgba(7, 20, 33, 0.40) 100%);
+  border: 0.8px solid rgba(221, 219, 219, 0.12);
+  position: relative;
+  z-index: 3;
+  animation: questionnaire-card-enter 620ms cubic-bezier(0.19, 1, 0.22, 1);
+  will-change: transform, opacity;
+}
+
+.nutrition-log-page__card > * {
+  animation: questionnaire-card-content-enter 520ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+@keyframes questionnaire-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes questionnaire-card-content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nutrition-log-page__progress {
+  margin-top: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  background: linear-gradient(90deg, #fff 0%, #ccc 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.nutrition-log-page__progress-main {
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.06px;
+}
+
+.nutrition-log-page__progress-sub {
+  font-family: Lato;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.05px;
+}
+
+.nutrition-log-page__question-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.nutrition-log-page__question {
+  margin: 0;
+  width: 100%;
+  text-align: left;
+  color: #fff;
+  font-family: Lato;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.075px;
+}
+
+.nutrition-log-page__info-btn {
+  width: 14px;
+  height: 14px;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.nutrition-log-page__helper {
+  margin: -12px 0 0 0;
+  width: 100%;
+  color: #bbb;
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.06px;
+}
+
+.nutrition-log-page__chips {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.nutrition-log-page__chip {
+  display: flex;
+  min-height: 34px;
+  padding: 4px 10px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+  border: 0.5px solid rgba(160, 170, 176, 0.50);
+  background: transparent;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.nutrition-log-page__chip--full {
+  grid-column: 1 / -1;
+}
+
+.nutrition-log-page__chip--selected {
+  border: 0.5px solid #D0D0D0;
+  background: radial-gradient(50% 50% at 50% 50%, #506983 0%, rgba(45, 85, 144, 0.21) 100%);
+}
+
+.nutrition-log-page__chip span {
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.nutrition-log-page__text-input-wrap {
+  width: 100%;
+}
+
+.nutrition-log-page__text-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 0.5px solid rgba(160, 170, 176, 0.5);
+  background: rgba(0, 0, 0, 0.15);
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.nutrition-log-page__text-input::placeholder {
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.nutrition-log-page__text-input:focus {
+  outline: none;
+  border-color: rgba(208, 208, 208, 0.95);
+  box-shadow: 0 0 0 2px rgba(109, 157, 214, 0.2);
+}
+
+.nutrition-log-page__other-input-wrap {
+  width: 100%;
+  margin-top: -8px;
+  border-radius: 24px;
+  border: 0.5px solid rgba(160, 170, 176, 0.5);
+  background: rgba(0, 0, 0, 0.12);
+  padding: 10px 14px;
+  box-sizing: border-box;
+}
+
+.nutrition-log-page__other-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid rgba(196, 196, 196, 0.8);
+  background: transparent;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  padding: 0 0 6px;
+}
+
+.nutrition-log-page__other-input::placeholder {
+  color: rgba(196, 196, 196, 0.85);
+}
+
+.nutrition-log-page__other-input:focus {
+  outline: none;
+}
+
+.nutrition-log-page__tick {
+  width: 12px;
+  height: 12px;
+}
+
+.nutrition-log-page__stack-card {
+  position: absolute;
+  height: 18px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, rgba(12, 31, 51, 0.30) 0%, rgba(7, 20, 33, 0.30) 100%);
+  border: 0.8px solid rgba(221, 219, 219, 0.12);
+}
+
+.nutrition-log-page__stack-card--one {
+  left: 10px;
+  right: 10px;
+  top: calc(100% - var(--stack-space, 36px));
+  z-index: 2;
+}
+
+.nutrition-log-page__stack-card--two {
+  left: 20px;
+  right: 20px;
+  top: calc(100% - var(--stack-space, 36px) + 18px);
+  z-index: 1;
+}
+
+.nutrition-log-page__swipe-hint {
+  margin: 12px 0 0 0;
+  text-align: center;
+  color: #bbb;
+  font-family: Lato;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.06px;
+}
+
+.nutrition-log-page__done {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  bottom: 40px;
+  width: calc(100% - 40px);
+  display: flex;
+  height: 40px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.32px;
+  cursor: pointer;
+}
+
+.nutrition-log-page__info-popup {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: none;
+  display: flex;
+  width: 100vw;
+  max-width: none;
+  height: 285px;
+  padding: 20px 20px 40px 20px;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 24px 24px 0 0;
+  border: 1px solid rgba(153, 153, 153, 0.5);
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(8px);
+  box-sizing: border-box;
+  z-index: 30;
+}
+
+.nutrition-log-page__info-handle {
+  width: 50px;
+  height: 1px;
+  background: rgba(204, 204, 204, 0.5);
+  margin-top: -2px;
+}
+
+.nutrition-log-page__info-close {
+  position: absolute;
+  top: 20px;
+  right: 30px;
+  width: 16px;
+  height: 16px;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.nutrition-log-page__info-list {
+  width: 100%;
+  margin: 30px 0 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style-type: disc;
+  list-style-position: outside;
+}
+
+.nutrition-log-page__info-list li {
+  color: #ccc;
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 300;
+  line-height: 15px;
+}
+
+
+.vitals-page {
+  min-height: 100vh;
+  padding: 12px 0 20px 0;
+  box-sizing: border-box;
+}
+
+.vitals-page__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.vitals-page__back {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.vitals-page__title {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 19px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.095px;
+}
+
+.vitals-page__header-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+  display: block;
+  margin-left: auto;
+}
+
+.vitals-page__subtitle {
+  margin: 17px 20px 0 20px;
+  color: #c4c4c4;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.vitals-page__label {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.075px;
+}
+
+.vitals-page__label--first {
+  margin-top: 85px;
+}
+
+.vitals-page__label--second {
+  margin-top: 24px;
+}
+
+.vitals-page__box {
+  margin: 16px 46px 0 46px;
+  display: flex;
+  padding: 50px 32px 43px 33px;
+  justify-content: center;
+  align-items: center;
+  align-self: stretch;
+  border-radius: 16px;
+  border: 0.838px solid rgba(221, 219, 219, 0.1);
+  background: linear-gradient(123deg, rgba(144, 223, 158, 0.30) 0.03%, rgba(0, 0, 0, 0.15) 50%, rgba(137, 244, 203, 0.30) 100%);
+  position: relative;
+}
+
+.vitals-page__score-box {
+  display: flex;
+  padding: 12px 8px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  min-width: 48px;
+  position: relative;
+}
+
+.vitals-page__score-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: text;
+}
+
+.vitals-page__score-input::-webkit-outer-spin-button,
+.vitals-page__score-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.vitals-page__score-input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.vitals-page__score-value {
+  color: #fff;
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 24px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 25.38px;
+}
+
+.vitals-page__score-value--empty {
+  color: #bbb;
+  font-weight: 400;
+}
+
+.vitals-page__unit {
+  position: absolute;
+  right: 60px;
+  bottom: 60.367px;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.07px;
+}
+
+.vitals-page__skip {
+  display: block;
+  width: fit-content;
+  margin: 25px auto 0;
+  border: none;
+  background: none;
+  color: #bbb;
+  font-family: Lato;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.07px;
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-skip-ink: none;
+  text-decoration-thickness: auto;
+  text-underline-offset: auto;
+  text-underline-position: from-font;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vitals-page__done {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  bottom: 40px;
+  width: calc(100% - 40px);
+  display: flex;
+  height: 40px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.32px;
+  cursor: pointer;
+}
+
+.vitals-page__confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.vitals-page__confirm-popup {
+  display: flex;
+  width: 325px;
+  max-width: 100%;
+  min-height: 240px;
+  padding: 5px 16px 20px 16px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.50);
+  background: linear-gradient(180deg, rgba(30, 35, 35, 0.50) 0%, rgba(15, 20, 20, 0.70) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-sizing: border-box;
+}
+
+.vitals-page__confirm-title {
+  margin: 0;
+  text-align: center;
+  font-family: Lato, 'DM Sans', sans-serif;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 24px;
+  color: #fff;
+  padding: 28px 28px 0;
+}
+
+.vitals-page__confirm-text {
+  width: 213px;
+  max-width: 100%;
+  color: #fff;
+  text-align: center;
+  font-family: Lato, 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 300;
+  line-height: normal;
+  letter-spacing: 0.06px;
+  margin: 0;
+  padding: 0;
+}
+
+.vitals-page__confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.vitals-page__confirm-btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  border-radius: 24px;
+  height: 36px;
+  font-family: Lato, 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.28px;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vitals-page__confirm-btn--secondary {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fff;
+  padding: 10px 16px;
+}
+
+.vitals-page__confirm-btn--primary {
+  min-width: 88px;
+  padding: 10px 28px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+}

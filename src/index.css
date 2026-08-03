@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-bottom-bleed: 100px;
+  --app-viewport-height: 100vh;
+  --app-safe-area-top: env(safe-area-inset-top, 0px);
+  --app-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --app-viewport-height: 100dvh;
+  }
+}
+
+/* Installed app (PWA) should not reserve extra browser-bottom space. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root {
+    --app-viewport-height: 100vh;
+    --app-safe-area-bottom: 0px;
+  }
+}
+
+html,
+body,
+#root {
+  width: 100vw;
+  height: var(--app-viewport-height);
+  min-height: var(--app-viewport-height);
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: #08171a;
+  /*
+   * background-image itself is declared in public/index.html's <style> block
+   * using %PUBLIC_URL%/BG-1.png. That file lives in /public/ so it has a
+   * stable (unhashed) URL that index.html can <link rel="preload">, giving us
+   * the "LCP request discovery" win. Declaring the background here would make
+   * CRA's css-loader try to webpack-resolve the absolute path, which fails,
+   * so we only keep the sizing/positioning properties in this stylesheet.
+   */
+  background-size: 100% calc(100% + 100px);
+  background-position: top center;
+  background-repeat: no-repeat;
+  background-attachment: local;
+}
+
+body {
+  margin: 0;
+  overscroll-behavior-y: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+@media (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: 14px !important;
+  }
+}
+
+/* Keep form fields visually consistent when browser autofill is applied. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus,
+input:autofill,
+textarea:autofill,
+select:autofill {
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff;
+  border: 1px solid transparent !important;
+  -webkit-box-shadow: 0 0 0 1000px rgba(9, 51, 54, 0) inset !important;
+  box-shadow: 0 0 0 1000px rgba(9, 51, 54, 0) inset !important;
+  transition: background-color 9999s ease-out 0s;
+}

@@ -1,0 +1,201 @@
+.customer-support-page {
+  min-height: 100vh;
+  padding: 20px 0 24px 0;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.customer-support-page__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  position: relative;
+  top: 20px;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 3;
+}
+
+.customer-support-page__back-btn {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.customer-support-page__back-btn:hover {
+  opacity: 0.8;
+}
+
+.customer-support-page__back-btn svg {
+  width: 100%;
+  height: 100%;
+}
+
+.customer-support-page__title {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.1px;
+}
+
+.customer-support-page__content {
+  margin-top: 27px;
+  padding: 0 31px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+  transition: filter 240ms ease, opacity 240ms ease;
+}
+
+.customer-support-page--modal-open .customer-support-page__content {
+  filter: blur(6px);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.customer-support-page__text {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0.07px;
+}
+
+.customer-support-page__text--left {
+  text-align: left;
+}
+
+.customer-support-page__query {
+  margin-top: 12px;
+  display: flex;
+  height: 80px;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #999;
+  font-family: Lato;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+  outline: none;
+  resize: none;
+}
+
+.customer-support-page__query::placeholder {
+  color: #999;
+  font-family: Lato;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.customer-support-page__submit {
+  margin: 12px auto 0 auto;
+  display: flex;
+  width: 118px;
+  height: 36px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 20px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Lato;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.28px;
+  cursor: pointer;
+}
+
+.customer-support-page__submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.customer-support-page__success-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.customer-support-page__success-card {
+  display: flex;
+  padding: 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 11.285px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: linear-gradient(180deg, rgba(30, 35, 35, 0.5) 0%, rgba(15, 20, 20, 0.7) 100%);
+  backdrop-filter: blur(16px);
+}
+
+.customer-support-page__success-icon-box {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px solid rgba(76, 175, 80, 0.2);
+  background: rgba(76, 175, 80, 0.1);
+}
+
+.customer-support-page__success-title {
+  margin: 0;
+  color: #fff;
+  font-family: Lato;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.customer-support-page__success-text {
+  margin: 0;
+  color: #d0d5d8;
+  font-family: 'DM Sans';
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 22.4px;
+}

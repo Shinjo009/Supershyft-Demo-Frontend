@@ -1,0 +1,47 @@
+{
+  "short_name": "Supershyft",
+  "name": "Supershyft",
+  "description": "Supershyft — advanced health scanning, disease risk analysis, and wellness tools.",
+  "icons": [
+    {
+      "src": "New new icon.png?v=1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "New new icon.png?v=1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "New new icon.png?v=1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "scope": "/",
+  "theme_color": "#08171a",
+  "background_color": "#08171a",
+  "orientation": "portrait-primary",
+  "categories": ["health", "medical"],
+  "shortcuts": [
+    {
+      "name": "Home",
+      "short_name": "Home",
+      "description": "Open your SuperShyft home screen",
+      "url": "/",
+      "icons": [
+        {
+          "src": "New new icon.png?v=1",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

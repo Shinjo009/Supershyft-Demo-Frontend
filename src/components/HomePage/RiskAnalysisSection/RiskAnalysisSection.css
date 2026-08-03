@@ -1,0 +1,918 @@
+.risk-analysis-wins {
+  position: relative;
+  width: 100%;
+  padding: 0 16px;
+  box-sizing: border-box;
+  margin-top: 20px;
+  margin-bottom: 16px;
+}
+
+.risk-analysis-wins__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.risk-analysis-wins__see-more {
+  margin-left: auto;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #999;
+  font-family: Lato, sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-skip-ink: none;
+  text-decoration-thickness: 5%;
+  text-underline-offset: 25%;
+  text-underline-position: from-font;
+  cursor: pointer;
+}
+
+.risk-analysis-wins__header-icon-box {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  align-items: center;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  border: 1px solid rgba(233, 93, 92, 0.25);
+  background: linear-gradient(135deg, rgba(233, 93, 92, 0.2) 0%, rgba(233, 93, 92, 0.05) 100%);
+  flex-shrink: 0;
+}
+
+.risk-analysis-wins__header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.risk-analysis-wins__title {
+  margin: 0;
+  color: #fff;
+  font-family: Lato, sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 17px;
+}
+
+.risk-analysis-wins__subtitle {
+  margin: 0;
+  color: #999;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.risk-analysis-wins__stack {
+  --risk-analysis-wins-card-height: 200px;
+  --risk-analysis-wins-card-width-boost: 12px;
+  --risk-analysis-wins-front-x: -14px;
+  --risk-analysis-wins-front-y: 0px;
+  --risk-analysis-wins-stack-gap: 8px;
+  --risk-analysis-wins-back-one-x: calc(var(--risk-analysis-wins-front-x) + var(--risk-analysis-wins-stack-gap));
+  --risk-analysis-wins-back-two-x: calc(var(--risk-analysis-wins-front-x) + (var(--risk-analysis-wins-stack-gap) * 2));
+  --risk-analysis-wins-back-one-y: var(--risk-analysis-wins-stack-gap);
+  --risk-analysis-wins-back-two-y: calc(var(--risk-analysis-wins-stack-gap) * 2);
+  --risk-analysis-wins-stack-tail: calc((var(--risk-analysis-wins-stack-gap) * 2) + 4px);
+  --risk-analysis-wins-back-one-fade: 0.42;
+  --risk-analysis-wins-back-two-fade: 0.68;
+  position: relative;
+  margin-top: 20px;
+  width: calc(100% - 30px);
+  margin-left: auto;
+  margin-right: auto;
+  height: calc(var(--risk-analysis-wins-card-height, 252px) + var(--risk-analysis-wins-stack-tail));
+  overflow: visible;
+  touch-action: pan-y;
+  transform: translateZ(0);
+  isolation: isolate;
+  perspective: 1200px;
+}
+
+.risk-analysis-wins__stack-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% + var(--risk-analysis-wins-card-width-boost));
+  height: var(--risk-analysis-wins-card-height, 252px);
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  border: 1px solid rgba(233, 93, 92, 0.35);
+  background: linear-gradient(112deg, rgba(0, 0, 0, 0.05) 1.9%, rgba(233, 93, 92, 0.05) 100%);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
+  box-sizing: border-box;
+  overflow: hidden;
+  contain: layout style paint;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(var(--risk-analysis-wins-front-x), var(--risk-analysis-wins-front-y), 0);
+  transition-property: transform;
+  transition-duration: 680ms;
+  transition-timing-function: cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card,
+.risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card {
+  will-change: transform;
+}
+
+.risk-analysis-wins__stack[data-dragging='true'] .risk-analysis-wins__stack-card--front {
+  will-change: transform;
+  transition-duration: 0ms;
+}
+
+.risk-analysis-wins__stack[data-resetting='true'] .risk-analysis-wins__stack-card {
+  transition-duration: 0ms;
+}
+
+.risk-analysis-wins__stack-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, rgba(233, 93, 92, 0.08) 0%, rgba(0, 0, 0, 0) 62%);
+  pointer-events: none;
+}
+
+.risk-analysis-wins__stack-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, rgba(8, 5, 5, 0.35) 0%, rgba(8, 5, 5, 0.72) 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 620ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.risk-analysis-wins__stack-card--front {
+  transform: translate3d(var(--risk-analysis-wins-front-x), var(--risk-analysis-wins-front-y), 0);
+  z-index: 3;
+  opacity: 1;
+}
+
+.risk-analysis-wins__stack-card--back-one {
+  transform: translate3d(var(--risk-analysis-wins-back-one-x), var(--risk-analysis-wins-back-one-y), 0);
+  z-index: 2;
+  opacity: 1;
+  pointer-events: none;
+}
+
+.risk-analysis-wins__stack-card--back-one::after {
+  opacity: var(--risk-analysis-wins-back-one-fade);
+}
+
+.risk-analysis-wins__stack-card--back-two {
+  transform: translate3d(var(--risk-analysis-wins-back-two-x), var(--risk-analysis-wins-back-two-y), 0);
+  z-index: 1;
+  opacity: 1;
+  pointer-events: none;
+}
+
+.risk-analysis-wins__stack-card--back-two::after {
+  opacity: var(--risk-analysis-wins-back-two-fade);
+}
+
+.risk-analysis-wins__stack-card--hidden {
+  transform: translate3d(var(--risk-analysis-wins-front-x), var(--risk-analysis-wins-front-y), 0);
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card--hidden {
+  transform: translate3d(0, 0, 0);
+}
+
+.risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card--hidden {
+  transform: translate3d(0, 0, 0);
+}
+
+.risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card--front {
+  transform: translate3d(var(--risk-analysis-wins-back-two-x), var(--risk-analysis-wins-back-two-y), 0);
+  z-index: 1;
+}
+
+.risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card--front::after {
+  opacity: var(--risk-analysis-wins-back-two-fade);
+}
+
+.risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card--back-one {
+  transform: translate3d(var(--risk-analysis-wins-front-x), var(--risk-analysis-wins-front-y), 0);
+  z-index: 4;
+}
+
+.risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card--back-one::after {
+  opacity: 0;
+}
+
+.risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card--back-two {
+  transform: translate3d(var(--risk-analysis-wins-back-one-x), var(--risk-analysis-wins-back-one-y), 0);
+  z-index: 2;
+}
+
+.risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card--back-two::after {
+  opacity: var(--risk-analysis-wins-back-one-fade);
+}
+
+.risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card--front {
+  transform: translate3d(var(--risk-analysis-wins-back-two-x), var(--risk-analysis-wins-back-two-y), 0);
+  z-index: 1;
+}
+
+.risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card--front::after {
+  opacity: var(--risk-analysis-wins-back-two-fade);
+}
+
+.risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card--back-one {
+  transform: translate3d(var(--risk-analysis-wins-front-x), var(--risk-analysis-wins-front-y), 0);
+  z-index: 4;
+}
+
+.risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card--back-one::after {
+  opacity: 0;
+}
+
+.risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card--back-two {
+  transform: translate3d(var(--risk-analysis-wins-back-one-x), var(--risk-analysis-wins-back-one-y), 0);
+  z-index: 2;
+}
+
+.risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card--back-two::after {
+  opacity: var(--risk-analysis-wins-back-one-fade);
+}
+
+/* Two-card stack: match BloodMarkers detail (hide third slot; front exits to back-one slot). */
+.risk-analysis-wins__stack[data-card-count='2'] .risk-analysis-wins__stack-card--back-two,
+.risk-analysis-wins__stack[data-card-count='2'] .risk-analysis-wins__stack-card--hidden {
+  display: none;
+}
+
+.risk-analysis-wins__stack[data-card-count='2'].risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card--front,
+.risk-analysis-wins__stack[data-card-count='2'].risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card--front {
+  transform: translate3d(var(--risk-analysis-wins-back-one-x), var(--risk-analysis-wins-back-one-y), 0);
+  z-index: 1;
+}
+
+.risk-analysis-wins__stack[data-card-count='2'].risk-analysis-wins__stack--moving-next .risk-analysis-wins__stack-card--front::after,
+.risk-analysis-wins__stack[data-card-count='2'].risk-analysis-wins__stack--moving-prev .risk-analysis-wins__stack-card--front::after {
+  opacity: var(--risk-analysis-wins-back-one-fade);
+}
+
+.risk-analysis-wins__stack-card .risk-analysis-wins__card-top-row,
+.risk-analysis-wins__stack-card .risk-analysis-wins__card-content {
+  position: relative;
+  opacity: 1;
+}
+
+.risk-analysis-wins__card-top-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.risk-analysis-wins__badge-icon {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 12px;
+  border: 1px solid rgba(233, 93, 92, 0.15);
+  background: linear-gradient(135deg, rgba(0, 0, 0, 0.00) 0%, rgba(0, 0, 0, 0.00) 100%);
+  box-shadow: 0 4px 12px 0 rgba(16, 185, 129, 0.10);
+  flex-shrink: 0;
+}
+
+.risk-analysis-wins__badge-icon img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.risk-analysis-wins__status-pill {
+  display: flex;
+  padding: 6px 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: 24px;
+  border: 1px solid rgba(233, 93, 92, 0.25);
+  background: rgba(233, 93, 92, 0.12);
+  margin-left: auto;
+}
+
+.risk-analysis-wins__card-content {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.risk-analysis-wins__left-column {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  flex: 0 0 97px;
+  margin-left: 0;
+}
+
+.risk-analysis-wins__risk-title {
+  margin: 0;
+  color: #fff;
+  font-family: Lato, sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 19.8px;
+  margin-left: 3px;
+}
+
+.risk-analysis-wins__gauge-rank-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 97px;
+}
+
+.risk-analysis-wins__dial-wrap {
+  width: 89px;
+  height: 46px;
+  position: relative;
+  margin-top: 5px;
+  overflow: hidden;
+}
+
+.risk-analysis-wins__dial-dots {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 60px;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.risk-analysis-wins__dial {
+  width: 89px;
+  height: 44px;
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+
+.risk-analysis-wins__dial-track {
+  stroke: rgba(233, 93, 92, 0.2);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.risk-analysis-wins__dial-progress {
+  stroke: #e95d5c;
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 420ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.risk-analysis-wins__dial-score {
+  position: absolute;
+  left: 50%;
+  top: 28px;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.risk-analysis-wins__dial-score-value {
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.risk-analysis-wins__dial-score-max {
+  color: #9a9a9a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.risk-analysis-wins__health-rank-box {
+  display: flex;
+  width: 92px;
+  padding: 5px 6px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  border-radius: 0 6px 6px 0;
+  border-left: 1px solid rgba(233, 93, 92, 0.5);
+  background: rgba(0, 0, 0, 0.1);
+  gap: 2px;
+  position: relative;
+  overflow: hidden;
+}
+
+.risk-analysis-wins__health-rank-text {
+  color: #9a9a9a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 300;
+  line-height: normal;
+  letter-spacing: 0.5px;
+  position: relative;
+  z-index: 1;
+}
+
+.risk-analysis-wins__health-rank-value {
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 15px;
+  position: relative;
+  z-index: 1;
+}
+
+.risk-analysis-wins__health-rank-spark {
+  width: 49px;
+  height: 35px;
+  object-fit: contain;
+  display: block;
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.risk-analysis-wins__action-box {
+  display: flex;
+  width: auto;
+  max-width: 196px;
+  min-width: 0;
+  flex: 0 1 196px;
+  padding: 5px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  flex-shrink: 1;
+  align-self: stretch;
+  margin-left: auto;
+  margin-right: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(233, 93, 92, 0.15);
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.risk-analysis-wins__action-title {
+  width: 100%;
+  color: #e95d5c;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.risk-analysis-wins__action-text {
+  width: 100%;
+  margin: 0;
+  color: #9a9a9a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 15.95px;
+  text-align: left;
+}
+
+.risk-analysis-wins__stack-card[role='button'] {
+  cursor: pointer;
+}
+
+.risk-analysis-wins__stack-card[role='button']:focus-visible {
+  outline: 1px solid rgba(233, 93, 92, 0.55);
+  outline-offset: 2px;
+}
+
+.risk-analysis-wins__title {
+  color: #fff;
+}
+
+.risk-analysis-wins__subtitle {
+  color: #9a9a9a;
+}
+
+.risk-analysis-wins__swipe-text {
+  color: #9a9a9a;
+}
+
+.risk-analysis-wins__aspect-label {
+  color: #9a9a9a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.risk-analysis-wins__aspect-value {
+  color: #e95d5c;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.risk-analysis-wins__swipe-hint {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.risk-analysis-wins__swipe-text {
+  color: #9a9a9a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: normal;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.risk-analysis-wins__swipe-arrow {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.risk-analysis-wins__swipe-arrow-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 481px) {
+  .risk-analysis-wins__swipe-arrow-btn {
+    cursor: pointer;
+  }
+}
+
+.risk-analysis-wins__swipe-arrow--left {
+  transform: rotate(180deg);
+}
+
+.risk-analysis-wins__blood-markers {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+  border-radius: 16px;
+  background: transparent;
+  margin-top: 16px;
+}
+
+.risk-analysis-wins__blood-markers-header {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.risk-analysis-wins__blood-markers-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.risk-analysis-wins__blood-markers-title {
+  margin: 0;
+  color: #FFF;
+  text-align: left;
+  font-family: Lato, sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.risk-analysis-wins__blood-markers-subtitle {
+  margin: 0;
+  color: #C4C4C4;
+  text-align: left;
+  font-family: "DM Sans", sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.risk-analysis-wins__blood-markers-see-more {
+  flex-shrink: 0;
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #999;
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-skip-ink: none;
+  text-decoration-thickness: 5%;
+  text-underline-offset: 25%;
+  text-underline-position: from-font;
+  cursor: pointer;
+}
+
+.risk-analysis-wins__blood-markers-list {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+/*
+ * Fill the row evenly (not left-clustered).
+ * Keep Figma portrait proportions (~94:110) while scaling wider/taller.
+ */
+.risk-analysis-wins__blood-marker-card {
+  /* Figma 6231:16661 — glow ellipse 130×102 at (-32, -37) on ~94×105 card */
+  --bm-value: #E95D5C;
+  --bm-outer-shadow: rgba(204, 32, 59, 0.05);
+  --bm-inset-shadow: rgba(204, 32, 59, 0.2);
+  --bm-glow-left: -34%;
+  --bm-glow-top: -35%;
+  --bm-glow-width: 138%;
+  --bm-glow-height: 88%;
+  position: relative;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  aspect-ratio: 94 / 105;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px;
+  overflow: hidden;
+  isolation: isolate;
+  /* Glass: transparent fill so the risk glow reads at Figma strength */
+  border: 0.5px solid rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  box-shadow:
+    -2px -2px 10px 0 var(--bm-outer-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.risk-analysis-wins__blood-marker-card--high {
+  --bm-value: #E95D5C;
+  --bm-outer-shadow: rgba(204, 32, 59, 0.05);
+  --bm-inset-shadow: rgba(204, 32, 59, 0.2);
+  --bm-glow-left: -34%;
+}
+
+.risk-analysis-wins__blood-marker-card--low {
+  --bm-value: #F7DE30;
+  --bm-outer-shadow: rgba(247, 222, 48, 0.05);
+  --bm-inset-shadow: rgba(247, 222, 48, 0.2);
+  --bm-glow-left: -34%;
+}
+
+.risk-analysis-wins__blood-marker-card--optimal {
+  --bm-value: #90DF9E;
+  --bm-outer-shadow: rgba(144, 223, 158, 0.05);
+  --bm-inset-shadow: rgba(144, 223, 158, 0.2);
+  --bm-glow-left: -34%;
+}
+
+.risk-analysis-wins__blood-marker-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0) 45%
+  );
+}
+
+.risk-analysis-wins__blood-marker-glow {
+  position: absolute;
+  left: var(--bm-glow-left);
+  top: var(--bm-glow-top);
+  right: auto;
+  width: var(--bm-glow-width);
+  height: var(--bm-glow-height);
+  max-width: none;
+  pointer-events: none;
+  z-index: 0;
+  display: block;
+  object-fit: fill;
+  /* Figma asset already uses fill-opacity 0.5 — do not fade further */
+  opacity: 1;
+}
+
+.risk-analysis-wins__blood-marker-body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+  align-items: flex-start;
+}
+
+.risk-analysis-wins__blood-marker-top {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding-left: 8px;
+  box-sizing: border-box;
+}
+
+.risk-analysis-wins__blood-marker-reading {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.risk-analysis-wins__blood-marker-value {
+  color: var(--bm-value);
+  font-family: "DM Sans", sans-serif;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.risk-analysis-wins__blood-marker-unit {
+  color: #9A9A9A;
+  font-family: "DM Sans", sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 14px;
+  word-break: break-word;
+}
+
+.risk-analysis-wins__blood-marker-drop-wrap {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: block;
+  position: relative;
+}
+
+.risk-analysis-wins__blood-marker-drop {
+  width: 16px;
+  height: 15.5px;
+  display: block;
+  object-fit: contain;
+}
+
+.risk-analysis-wins__blood-marker-meta {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  margin-top: auto;
+}
+
+.risk-analysis-wins__blood-marker-name {
+  color: #FFF;
+  text-align: left;
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 14px;
+  height: 28px; /* always 2 white lines */
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.risk-analysis-wins__blood-marker-profile {
+  color: #9A9A9A;
+  text-align: left;
+  font-family: "DM Sans", sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 12px;
+  height: 24px; /* always 2 grey lines */
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.risk-analysis-wins__blood-marker-inset-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: inset 0 -2px 10px 0 var(--bm-inset-shadow);
+}
+
+@media (max-width: 480px) {
+  /* Extra height so marker names sit below the glow, glow size unchanged */
+  .risk-analysis-wins__blood-marker-card {
+    aspect-ratio: 94 / 138;
+  }
+
+  .risk-analysis-wins__blood-marker-body {
+    gap: 28px;
+  }
+
+  .risk-analysis-wins__blood-marker-meta {
+    padding-top: 10px;
+  }
+}

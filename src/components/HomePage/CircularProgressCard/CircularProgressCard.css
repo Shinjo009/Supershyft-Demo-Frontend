@@ -1,0 +1,132 @@
+.circular-progress-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+  width: 100%;
+  max-width: 120px;
+}
+
+.circular-progress-card--clickable {
+  cursor: pointer;
+}
+
+.circular-progress-card--clickable:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.45);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+/* SVG Ring Container */
+.circular-progress-card__ring {
+  width: 85px;
+  height: 85px;
+  margin-bottom: 0;
+}
+
+/* Inner circle with radial gradient glow */
+.circular-progress-card__inner-circle {
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  border-radius: 74px;
+  background: radial-gradient(
+    67.13% 67.13% at 50% 50%,
+    rgb(var(--glow-rgb, 233 93 92) / 0) 33.17%,
+    rgb(var(--glow-rgb, 233 93 92) / 0.8) 87.02%
+  );
+  top: 5.5px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Content container - percentage inside circle */
+.circular-progress-card__content {
+  position: absolute;
+  top: 42.5px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Main percentage number (inside circle) */
+.circular-progress-card__percentage {
+  color: #FFF;
+  text-align: center;
+  font-family: Lato, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 39px;
+  letter-spacing: -0.4px;
+}
+
+/* Fraction container (75/100) - below label with 0px gap */
+.circular-progress-card__fraction {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  margin-top: 0px;
+}
+
+/* Fraction value (75) */
+.circular-progress-card__fraction-value {
+  color: #E95D5C;
+  text-align: center;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: normal;
+}
+
+/* Fraction separator (/100) */
+.circular-progress-card__fraction-separator {
+  color: #999;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+/* Card label */
+.circular-progress-card__label {
+  color: #FFF;
+  text-align: center;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: normal;
+  padding: 0;
+  margin: 0;
+}
+
+/* Responsive adjustments */
+@media (max-width: 480px) {
+  .circular-progress-card {
+    gap: 6px;
+  }
+
+  .circular-progress-card__percentage {
+    font-size: 18px;
+    line-height: 36px;
+  }
+
+  .circular-progress-card__label {
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 481px) and (max-width: 768px) {
+  .circular-progress-card {
+    gap: 8px;
+  }
+}
