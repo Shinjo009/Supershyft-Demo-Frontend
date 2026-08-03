@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import './BloodMarkersPage.css';
-import { BACKEND_BASE_URL, BACKEND_ENABLED } from '../../config/appConfig';
-import { getAccessToken } from '../../utils/authStorage';
 import { formatApiContentDisplay } from '../../utils/formatApiContentDisplay';
+import { authorizedRequest } from '../../services/apiClient';
 import { fetchLatestAssessmentReport } from '../../services/reportService';
 import { buildBloodParametersGroupsForAssessment } from '../../utils/assessmentBloodMarkerSupplements';
 import TrendsChart from '../../components/TrendsChart';
@@ -207,44 +206,7 @@ const getOrganIcon = (organName) => {
   return ORGAN_ICON_BY_NAME[key] || liverIcon;
 };
 
-const parseResponseBody = async (response) => {
-  const text = await response.text();
-  if (!text) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-};
-
-const authorizedGet = async (path) => {
-  if (!BACKEND_ENABLED) {
-    throw new Error('Backend base URL is not configured.');
-  }
-
-  const accessToken = getAccessToken();
-  if (!accessToken) {
-    throw new Error('You are not logged in.');
-  }
-
-  const response = await fetch(`${BACKEND_BASE_URL}${path}`, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-  });
-
-  const body = await parseResponseBody(response);
-  if (!response.ok) {
-    throw new Error(body?.message || body?.detail || 'Request failed.');
-  }
-
-  return body;
-};
+const authorizedGet = async (path) => authorizedRequest(path, { method: 'GET' });
 
 const toOrganName = (groupName) => {
   const raw = String(groupName || '').trim();

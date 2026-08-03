@@ -58,7 +58,7 @@ const ElitePerformancePackageCard = ({
       }}
     >
       <div className="packages-card__elite-photo" aria-hidden="true">
-        <img src={cardBg} alt="" className="packages-card__elite-photo-image" />
+        <img src={cardBg} alt="" className="packages-card__elite-photo-image" loading="lazy" decoding="async" />
       </div>
       <div
         className="packages-card__elite-gradient"

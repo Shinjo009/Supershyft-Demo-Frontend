@@ -1,18 +1,15 @@
-import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { initGoogleAnalytics } from './analytics/googleAnalytics';
+import { ensureDemoSession } from './demo/demoSession';
 // import reportWebVitals from './reportWebVitals';
 
+ensureDemoSession();
 initGoogleAnalytics();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+root.render(<App />);
 
 // Tear down legacy PWA caches (e.g. old "Health Scan" service worker) so new branding and bundles load.
 async function clearLegacyPwaCaches() {

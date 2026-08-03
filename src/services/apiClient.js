@@ -1,4 +1,4 @@
-import { BACKEND_BASE_URL, BACKEND_ENABLED } from '../config/appConfig';
+import { BACKEND_BASE_URL, BACKEND_ENABLED, DEMO_MODE } from '../config/appConfig';
 import {
   getAccessToken,
   getRefreshToken,
@@ -11,6 +11,7 @@ import {
   dispatchSessionExpired,
   logAuthError,
 } from '../utils/sessionAuth';
+import { resolveDemoRequest } from '../demo/demoApi';
 
 let refreshInFlightPromise = null;
 
@@ -53,6 +54,10 @@ export const getErrorMessage = (parsedBody) => {
 };
 
 const ensureBackendConfigured = () => {
+  if (DEMO_MODE) {
+    return;
+  }
+
   if (!BACKEND_ENABLED) {
     throw new Error(
       'Backend base URL is not configured. Set REACT_APP_BACKEND_BASE_URL in .env and restart the app.'
@@ -75,6 +80,19 @@ const toQueryString = (query = {}) => {
 };
 
 const refreshAccessToken = async () => {
+  if (DEMO_MODE) {
+    const tokens = extractTokensFromResponse(
+      await resolveDemoRequest({
+        path: '/auth/refresh-token',
+        method: 'POST',
+        payload: { refresh_token: getRefreshToken() || 'demo-refresh-token' },
+      }),
+      getRefreshToken() || 'demo-refresh-token',
+    );
+    saveAuthTokens(tokens);
+    return tokens.accessToken;
+  }
+
   if (refreshInFlightPromise) {
     return refreshInFlightPromise;
   }
@@ -159,6 +177,23 @@ export const authorizedRequest = async (
     missingAuthMessage = 'You are not logged in. Please login again.',
   } = {}
 ) => {
+  if (DEMO_MODE) {
+    if (requireAuth && !getAccessToken()) {
+      const detail = { reason: 'missing_access_token', path };
+      logAuthError('Authorized request blocked', missingAuthMessage, detail);
+      clearAuthTokens();
+      dispatchSessionExpired(detail);
+      throw new SessionExpiredError(detail);
+    }
+
+    return resolveDemoRequest({
+      path,
+      method,
+      payload,
+      query,
+    });
+  }
+
   ensureBackendConfigured();
 
   const initialAccessToken = requireAuth ? getAccessToken() : '';

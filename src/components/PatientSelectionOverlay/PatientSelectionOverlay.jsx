@@ -34,7 +34,7 @@ import {
   mapServiceAvailabilityByUserId,
   normalizeAvailableSlotsForUi,
 } from '../../services/bookingService';
-import { PAYMENT_DEMO_MODE, BACKEND_ENABLED } from '../../config/appConfig';
+import { PAYMENT_DEMO_MODE, BACKEND_ENABLED, DEMO_MODE } from '../../config/appConfig';
 import {
   buildResolvedAddressFromEngagement,
   buildServiceAvailabilityMapFromEngagement,
@@ -48,6 +48,9 @@ import {
 } from '../../utils/bookingDraftUtils';
 import { hasPersonalizedForYouRecommendations, loadPackageOnboardingResult } from '../../utils/packageRecommendationStorage';
 import PackageDetailsPage from '../../pages/PackageDetailsPage/PackageDetailsPage';
+
+/** Demo mode serves fixtures through services; treat it like a live API for booking UI. */
+const DATA_API_ENABLED = DEMO_MODE || BACKEND_ENABLED;
 
 const PATIENTS = [];
 
@@ -932,7 +935,7 @@ const PatientSelectionOverlay = ({
 
     const loadPackagesData = async () => {
       try {
-        if (BACKEND_ENABLED) {
+        if (DATA_API_ENABLED) {
           const packages = await listDiagnosticPackages();
           if (mounted && Array.isArray(packages)) {
             const transformedPackages = packages.map((pkg, idx) => mapDiagnosticPackageToOverlayCard(pkg, idx));
@@ -1142,7 +1145,7 @@ const PatientSelectionOverlay = ({
     if (!draftEngagement || draftAppliedRef.current || patients.length === 0) {
       return;
     }
-    if (BACKEND_ENABLED && sourcePackages.length <= 0) {
+    if (DATA_API_ENABLED && sourcePackages.length <= 0) {
       return;
     }
 
@@ -1596,7 +1599,7 @@ const PatientSelectionOverlay = ({
 
   const handleDetailsContinueToPayment = () => {
     setBioBookingError('');
-    if (!BACKEND_ENABLED || customFlow) {
+    if (!DATA_API_ENABLED || customFlow) {
       setView('payment');
       return;
     }
@@ -1940,7 +1943,7 @@ const PatientSelectionOverlay = ({
       return;
     }
 
-    if (!BACKEND_ENABLED) {
+    if (!DATA_API_ENABLED) {
       setScheduleViewReturn('address');
       setView('schedule');
       return;
@@ -1990,7 +1993,7 @@ const PatientSelectionOverlay = ({
     setScheduleLockError('');
     setAvailableSlotRows([]);
 
-    if (!BACKEND_ENABLED) {
+    if (!DATA_API_ENABLED) {
       const fallbackSlots = SCHEDULE_FALLBACK_TIME_SLOTS.flat().map((displayLabel) => ({
         displayLabel,
         slot_time: '',
@@ -2041,7 +2044,7 @@ const PatientSelectionOverlay = ({
       return;
     }
 
-    if (!BACKEND_ENABLED) {
+    if (!DATA_API_ENABLED) {
       setView('details');
       return;
     }

@@ -1,5 +1,6 @@
-import { BACKEND_BASE_URL, BACKEND_ENABLED } from '../config/appConfig';
+import { BACKEND_BASE_URL, BACKEND_ENABLED, DEMO_MODE } from '../config/appConfig';
 import { authorizedRequest } from './apiClient';
+import { resolveDemoRequest } from '../demo/demoApi';
 
 const parseResponseBody = async (response) => {
   const text = await response.text();
@@ -41,6 +42,14 @@ const getErrorMessage = (parsedBody) => {
 };
 
 export const post = async (path, payload, extraHeaders = {}) => {
+  if (DEMO_MODE) {
+    return resolveDemoRequest({
+      path,
+      method: 'POST',
+      payload,
+    });
+  }
+
   if (!BACKEND_ENABLED) {
     throw new Error(
       'Backend base URL is not configured. Set REACT_APP_BACKEND_BASE_URL in .env and restart the app.'

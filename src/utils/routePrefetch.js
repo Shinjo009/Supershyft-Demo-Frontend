@@ -5,12 +5,10 @@
  * dynamic import() ahead of time warms webpack’s module cache so the next
  * `setCurrentPage(...)` mount is not blocked on network + parse for that chunk.
  *
- * This does **not** mount React trees off-screen (that would duplicate effects
- * and data fetches). For “instant” UX we prefetch **chunks** at idle; first
- * paint of the destination still runs once when you navigate.
+ * Keep prefetch light: aggressive warming of every route + heavy Superclub assets
+ * competes with scroll and first paint on Home.
  */
 
-import { preloadSuperclub2TileImages } from './superclub2ImagePreload';
 import { prefetchPackagesPageData } from '../services/diagnosticPackagesService';
 
 const APP_ROUTE_LOADERS = {
@@ -54,100 +52,83 @@ const APP_ROUTE_LOADERS = {
 
 const NAVBAR_ROUTE_IDS = ['home', 'packages', 'super-club', 'super-sync'];
 
+let prefetchQueue = Promise.resolve();
+let prefetchInFlight = 0;
+const MAX_CONCURRENT_PREFETCH = 1;
+
+const enqueuePrefetch = (work) => {
+  prefetchQueue = prefetchQueue
+    .then(async () => {
+      while (prefetchInFlight >= MAX_CONCURRENT_PREFETCH) {
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 40);
+        });
+      }
+      prefetchInFlight += 1;
+      try {
+        await work();
+      } finally {
+        prefetchInFlight -= 1;
+      }
+    })
+    .catch(() => {});
+};
+
 export const prefetchRouteChunk = (id) => {
   const loader = APP_ROUTE_LOADERS[id];
   if (!loader) {
     return;
   }
 
-  try {
-    if (id === 'super-club') {
-      preloadSuperclub2TileImages();
+  enqueuePrefetch(async () => {
+    try {
+      if (id === 'packages') {
+        prefetchPackagesPageData();
+      }
+      await loader();
+    } catch (error) {
+      console.warn('Route prefetch failed:', id, error);
     }
-    if (id === 'packages') {
-      prefetchPackagesPageData();
-    }
-    loader();
-  } catch (error) {
-    console.warn('Route prefetch failed:', id, error);
+  });
+};
+
+/** Bottom-nav destinations only — avoid warming multi‑MB Superclub assets until opened. */
+export const prefetchNavbarRoutes = () => {
+  prefetchRouteChunk('home');
+  prefetchRouteChunk('packages');
+  prefetchRouteChunk('super-sync');
+  // Defer Superclub chunk slightly so Home paint stays smooth.
+  if (typeof window !== 'undefined') {
+    window.setTimeout(() => prefetchRouteChunk('super-club'), 1800);
   }
 };
 
-/** Bottom-nav destinations (plus doctors as “super-sync”). Home first — most common landing after auth. */
-export const prefetchNavbarRoutes = () => {
-  prefetchRouteChunk('home');
-  NAVBAR_ROUTE_IDS.filter((id) => id !== 'home').forEach(prefetchRouteChunk);
-};
-
-/** All other lazy screens after nav targets are warm (second idle slice). */
-export const prefetchSecondaryAppRouteChunks = () => {
-  Object.keys(APP_ROUTE_LOADERS)
-    .filter((id) => !NAVBAR_ROUTE_IDS.includes(id))
-    .forEach(prefetchRouteChunk);
-};
+/**
+ * Kept for App.js compatibility — intentionally no-op.
+ * Prefetching every secondary route fights Home scroll smoothness.
+ */
+export const prefetchSecondaryAppRouteChunks = () => {};
 
 /**
  * Likely navigations from the current screen (same chunk ids as `currentPage` in App).
- * Used to prefetch the *next* route’s JS right after landing so the first tap is fast
- * even before the global idle sweep finishes.
+ * Kept short so we do not storm the main thread after every page change.
  */
 const LIKELY_NEXT_ROUTES = {
-  splash: ['login', 'signup'],
-  login: ['signup', 'otp'],
-  signup: ['login', 'otp'],
+  splash: ['login'],
+  login: ['otp'],
+  signup: ['otp'],
   otp: ['home'],
-  home: [
-    'profile',
-    'health-scan-index',
-    'health-assessment',
-    'blood-markers',
-    'disease-risk-analysis',
-    'packages',
-    'doctors',
-    'super-club',
-  ],
-  profile: [
-    'edit-profile',
-    'faq',
-    'terms',
-    'privacy-policy',
-    'all-appointments',
-    'permissions',
-    'customer-support',
-    'nutrition',
-    'reports',
-    'home',
-  ],
-  packages: ['package-details', 'create-custom-package', 'home'],
-  'package-details': ['review-package', 'packages', 'home'],
-  'create-custom-package': ['review-package', 'packages'],
-  'review-package': ['packages', 'home'],
-  doctors: ['expert-details-doctor', 'expert-details-nutritionist', 'integrated-health-program', 'home'],
-  'integrated-health-program': ['doctors', 'home'],
-  'expert-details-doctor': ['doctors'],
-  'expert-details-nutritionist': ['doctors'],
-  'super-club': ['super-club-early-access', 'super-club-swipe', 'super-club-v1-playlist', 'health-assessment', 'home'],
-  'super-club-early-access': ['super-club-playlist-confirm', 'home', 'super-club'],
-  'super-club-playlist-confirm': ['home', 'super-club'],
-  'super-club-swipe': ['super-club-2', 'super-club', 'home'],
-  'super-club-v1-playlist': ['super-club', 'home'],
-  'super-club-2': ['super-club', 'home'],
+  home: ['packages', 'profile', 'blood-markers'],
+  profile: ['edit-profile', 'home'],
+  packages: ['home'],
+  'package-details': ['packages'],
+  doctors: ['home'],
+  'super-club': ['home'],
   'health-scan-index': ['home'],
   'blood-markers': ['home'],
-  'disease-risk-analysis': ['disease-detail', 'home'],
-  'disease-detail': ['disease-risk-analysis', 'home'],
-  'health-assessment': ['home', 'questionnaire-blank'],
-  'questionnaire-blank': ['health-assessment', 'home'],
-  'edit-profile': ['profile', 'add-account'],
-  'add-account': ['profile', 'edit-profile'],
-  faq: ['profile'],
-  terms: ['profile'],
-  'privacy-policy': ['profile'],
-  'all-appointments': ['profile'],
-  permissions: ['profile'],
-  'customer-support': ['profile'],
-  nutrition: ['profile'],
-  reports: ['profile'],
+  'disease-risk-analysis': ['disease-detail'],
+  'disease-detail': ['disease-risk-analysis'],
+  'health-assessment': ['home'],
 };
 
 /**
@@ -160,15 +141,8 @@ export const prefetchLikelyNextRoutes = (currentPage) => {
     return;
   }
 
-  if (ids.includes('home')) {
-    prefetchRouteChunk('home');
-  }
-
   const run = () => {
     ids.forEach((id) => {
-      if (id === 'home') {
-        return;
-      }
       prefetchRouteChunk(id);
     });
   };
@@ -179,9 +153,9 @@ export const prefetchLikelyNextRoutes = (currentPage) => {
 
   const ric = window.requestIdleCallback;
   if (typeof ric === 'function') {
-    ric(run, { timeout: 2500 });
+    ric(run, { timeout: 4000 });
     return;
   }
 
-  window.setTimeout(run, 0);
+  window.setTimeout(run, 600);
 };

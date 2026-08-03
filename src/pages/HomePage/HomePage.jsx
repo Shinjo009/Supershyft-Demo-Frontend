@@ -10,8 +10,9 @@ import RiskAnalysisSection, {
   buildHomeBloodMarkersFromBloodParametersResponse,
 } from '../../components/HomePage/RiskAnalysisSection';
 import NavBar from '../../components/NavBar';
-import { BACKEND_BASE_URL, BACKEND_ENABLED } from '../../config/appConfig';
+import { BACKEND_BASE_URL, BACKEND_ENABLED, DEMO_MODE } from '../../config/appConfig';
 import { getAccessToken } from '../../utils/authStorage';
+import { resolveDemoRequest } from '../../demo/demoApi';
 import {
   fetchLatestAssessmentReport,
   getLatestMetsightsBasicOrProAssessmentIdCached,
@@ -1579,29 +1580,40 @@ const HomePage = ({
         return;
       }
 
-      if (!BACKEND_ENABLED) {
-        throw new Error('Backend base URL is not configured.');
+      let reportUrl = null;
+
+      if (DEMO_MODE) {
+        const body = await resolveDemoRequest({
+          path: `/reports/${assessmentId}/bio-ai/pdf`,
+          method: 'GET',
+        });
+        reportUrl = body?.data?.report_url || body?.report_url;
+      } else {
+        if (!BACKEND_ENABLED) {
+          throw new Error('Backend base URL is not configured.');
+        }
+
+        const accessToken = getAccessToken();
+        if (!accessToken) {
+          throw new Error('You are not logged in.');
+        }
+
+        const response = await fetch(`${BACKEND_BASE_URL}/reports/${assessmentId}/bio-ai/pdf`, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        });
+
+        const body = await parseResponseBody(response);
+
+        if (!response.ok) {
+          throw new Error(body?.message || body?.detail || 'Failed to download report.');
+        }
+
+        reportUrl = body?.data?.report_url || body?.report_url;
       }
 
-      const accessToken = getAccessToken();
-      if (!accessToken) {
-        throw new Error('You are not logged in.');
-      }
-
-      const response = await fetch(`${BACKEND_BASE_URL}/reports/${assessmentId}/bio-ai/pdf`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
-
-      const body = await parseResponseBody(response);
-
-      if (!response.ok) {
-        throw new Error(body?.message || body?.detail || 'Failed to download report.');
-      }
-
-      const reportUrl = body?.data?.report_url || body?.report_url;
       if (!reportUrl || typeof reportUrl !== 'string') {
         throw new Error('Report URL is missing from API response.');
       }
@@ -1649,29 +1661,40 @@ const HomePage = ({
         return;
       }
 
-      const accessToken = getAccessToken();
-      if (!accessToken) {
-        throw new Error('You are not logged in.');
+      let reportUrl = null;
+
+      if (DEMO_MODE) {
+        const body = await resolveDemoRequest({
+          path: `/reports/${assessmentId}/blood-parameters/pdf`,
+          method: 'GET',
+        });
+        reportUrl = body?.data?.report_url || body?.report_url;
+      } else {
+        const accessToken = getAccessToken();
+        if (!accessToken) {
+          throw new Error('You are not logged in.');
+        }
+
+        if (!BACKEND_ENABLED) {
+          throw new Error('Backend base URL is not configured.');
+        }
+
+        const response = await fetch(`${BACKEND_BASE_URL}/reports/${assessmentId}/blood-parameters/pdf`, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        });
+
+        const body = await parseResponseBody(response);
+
+        if (!response.ok) {
+          throw new Error(body?.message || body?.detail || 'Failed to download report.');
+        }
+
+        reportUrl = body?.data?.report_url || body?.report_url;
       }
 
-      if (!BACKEND_ENABLED) {
-        throw new Error('Backend base URL is not configured.');
-      }
-
-      const response = await fetch(`${BACKEND_BASE_URL}/reports/${assessmentId}/blood-parameters/pdf`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
-
-      const body = await parseResponseBody(response);
-
-      if (!response.ok) {
-        throw new Error(body?.message || body?.detail || 'Failed to download report.');
-      }
-
-      const reportUrl = body?.data?.report_url || body?.report_url;
       if (!reportUrl || typeof reportUrl !== 'string') {
         throw new Error('Report URL is missing from API response.');
       }

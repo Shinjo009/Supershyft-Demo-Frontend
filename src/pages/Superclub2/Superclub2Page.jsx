@@ -13,9 +13,6 @@ import imgGym from '../../images/Superclub2/Gym.svg';
 import imgFootball from '../../images/Superclub2/Football.svg';
 import imgCricket from '../../images/Superclub2/Cricket (1).svg';
 import imgMeditation from '../../images/Superclub2/Meditation.svg';
-import { preloadSuperclub2TileImages } from '../../utils/superclub2ImagePreload';
-
-preloadSuperclub2TileImages();
 
 /** One duplicated slab (half of the stacked track) scrolls by in this many ms. */
 const SUPERCLUB2_MARQUEE_LOOP_MS = 14000;
@@ -46,7 +43,7 @@ const TILES = [
   { id: 'padel-2', title: 'Padel Games', src: imgPaddle2, col: '1 / 3', row: '8 / 9', variant: 'gradient-bottom' },
 ];
 
-function SportMasonryGrid({ slabKey }) {
+function SportMasonryGrid({ slabKey, eager }) {
   return (
     <div className="superclub2__grid">
       {TILES.map((tile) => (
@@ -56,7 +53,14 @@ function SportMasonryGrid({ slabKey }) {
           style={{ gridColumn: tile.col, gridRow: tile.row }}
         >
           <div className="superclub2__tile-media">
-            <img src={tile.src} alt="" className="superclub2__tile-img" draggable={false} loading="eager" decoding="async" />
+            <img
+              src={tile.src}
+              alt=""
+              className="superclub2__tile-img"
+              draggable={false}
+              loading={eager ? 'eager' : 'lazy'}
+              decoding="async"
+            />
           </div>
           {tile.variant === 'gradient-bottom' ? <div className="superclub2__tile-shade superclub2__tile-shade--bottom" aria-hidden /> : null}
           {tile.variant === 'overlay' ? <div className="superclub2__tile-shade superclub2__tile-shade--flat" aria-hidden /> : null}
@@ -128,7 +132,6 @@ export default function Superclub2Page({
     };
 
     const frame = (t) => {
-      measureLoopPx();
       const dt = Math.min(48, Math.max(0, t - lastT));
       lastT = t;
 
@@ -214,10 +217,10 @@ export default function Superclub2Page({
         <div className="superclub2__bg-strip-viewport">
           <div className="superclub2__marquee" ref={marqueeRef}>
             <div className="superclub2__marquee-slab">
-              <SportMasonryGrid slabKey="a" />
+              <SportMasonryGrid slabKey="a" eager />
             </div>
             <div className="superclub2__marquee-slab">
-              <SportMasonryGrid slabKey="b" />
+              <SportMasonryGrid slabKey="b" eager={false} />
             </div>
           </div>
         </div>

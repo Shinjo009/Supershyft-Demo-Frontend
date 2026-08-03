@@ -15,8 +15,8 @@ const TABS = [
   { key: TAB_KEYS.CANCELLED, label: 'Cancelled' },
 ];
 
-/** Set to `true` to preview the appointment card layout with sample rows (not shown in production). */
-const USE_DESIGN_SAMPLE_APPOINTMENTS_DATA = false;
+/** Demo build shows sample appointment rows so the screen is non-empty for clients. */
+const USE_DESIGN_SAMPLE_APPOINTMENTS_DATA = true;
 
 const EMPTY_APPOINTMENTS_BY_TAB = {
   [TAB_KEYS.UPCOMING]: [],

@@ -13,7 +13,7 @@
  *   GET  /payments/booking/{booking_id}/status
  */
 
-import { BACKEND_ENABLED, RAZORPAY_KEY_ID, PAYMENT_DEMO_MODE } from '../config/appConfig';
+import { BACKEND_ENABLED, RAZORPAY_KEY_ID, PAYMENT_DEMO_MODE, DEMO_MODE } from '../config/appConfig';
 import { authorizedRequest } from './apiClient';
 
 const CREATE_ORDER_PATH =
@@ -46,7 +46,7 @@ const normalizeMaybeJsonString = (value) => {
 };
 
 const authorizedPost = async (path, payload) => {
-  if (!BACKEND_ENABLED) {
+  if (!DEMO_MODE && !BACKEND_ENABLED) {
     throw new Error(
       'Server is not configured. Set REACT_APP_BACKEND_BASE_URL, or set REACT_APP_PAYMENT_DEMO=true for local UI-only testing.',
     );
@@ -59,7 +59,7 @@ const authorizedPost = async (path, payload) => {
 };
 
 const authorizedGet = async (path) => {
-  if (!BACKEND_ENABLED) {
+  if (!DEMO_MODE && !BACKEND_ENABLED) {
     throw new Error(
       'Server is not configured. Set REACT_APP_BACKEND_BASE_URL, or set REACT_APP_PAYMENT_DEMO=true for local UI-only testing.',
     );

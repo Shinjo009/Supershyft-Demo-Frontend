@@ -1,10 +1,11 @@
-import { BACKEND_BASE_URL, BACKEND_ENABLED } from '../config/appConfig';
+import { BACKEND_BASE_URL, BACKEND_ENABLED, DEMO_MODE } from '../config/appConfig';
 import { getAccessToken } from './authStorage';
 import { getLatestMetsightsBasicOrProAssessmentIdCached } from '../services/reportService';
 import {
   getFixedBioAiReportPdfUrl,
   getFixedBloodReportPdfUrl,
 } from './assessmentBloodMarkerSupplements';
+import { resolveDemoRequest } from '../demo/demoApi';
 
 const parseResponseBody = async (response) => {
   const contentType = response?.headers?.get?.('content-type') || '';
@@ -38,6 +39,8 @@ const resolveAssessmentId = async () => {
   return assessmentId;
 };
 
+const extractReportUrl = (body) => body?.data?.report_url || body?.report_url;
+
 export const hasAvailableHealthReports = async () => {
   try {
     const assessmentId = await getLatestMetsightsBasicOrProAssessmentIdCached();
@@ -53,6 +56,19 @@ export const openBioAiHealthReport = async () => {
   const fixedBioAiPdfUrl = getFixedBioAiReportPdfUrl(assessmentId);
   if (fixedBioAiPdfUrl) {
     openReportUrl(fixedBioAiPdfUrl);
+    return;
+  }
+
+  if (DEMO_MODE) {
+    const body = await resolveDemoRequest({
+      path: `/reports/${assessmentId}/bio-ai/pdf`,
+      method: 'GET',
+    });
+    const reportUrl = extractReportUrl(body);
+    if (!reportUrl || typeof reportUrl !== 'string') {
+      throw new Error('Report URL is missing from demo response.');
+    }
+    openReportUrl(reportUrl);
     return;
   }
 
@@ -78,7 +94,7 @@ export const openBioAiHealthReport = async () => {
     throw new Error(body?.message || body?.detail || 'Failed to download report.');
   }
 
-  const reportUrl = body?.data?.report_url || body?.report_url;
+  const reportUrl = extractReportUrl(body);
   if (!reportUrl || typeof reportUrl !== 'string') {
     throw new Error('Report URL is missing from API response.');
   }
@@ -92,6 +108,19 @@ export const openBloodHealthReport = async () => {
   const fixedBloodPdfUrl = getFixedBloodReportPdfUrl(assessmentId);
   if (fixedBloodPdfUrl) {
     openReportUrl(fixedBloodPdfUrl);
+    return;
+  }
+
+  if (DEMO_MODE) {
+    const body = await resolveDemoRequest({
+      path: `/reports/${assessmentId}/blood-parameters/pdf`,
+      method: 'GET',
+    });
+    const reportUrl = extractReportUrl(body);
+    if (!reportUrl || typeof reportUrl !== 'string') {
+      throw new Error('Report URL is missing from demo response.');
+    }
+    openReportUrl(reportUrl);
     return;
   }
 
@@ -117,7 +146,7 @@ export const openBloodHealthReport = async () => {
     throw new Error(body?.message || body?.detail || 'Failed to download report.');
   }
 
-  const reportUrl = body?.data?.report_url || body?.report_url;
+  const reportUrl = extractReportUrl(body);
   if (!reportUrl || typeof reportUrl !== 'string') {
     throw new Error('Report URL is missing from API response.');
   }
