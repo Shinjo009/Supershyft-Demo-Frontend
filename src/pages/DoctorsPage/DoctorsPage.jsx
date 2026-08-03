@@ -2,8 +2,8 @@ import React from 'react';
 import './DoctorsPage.css';
 import NavBar from '../../components/NavBar';
 import SuperCarePlanCard from '../../components/SuperCarePlanCard';
-import priorityDoctorImage from '../../images/im2 2.svg';
-import holisticNutritionImage from '../../images/im6 2.svg';
+import priorityDoctorImage from '../../images/im2 2.webp';
+import holisticNutritionImage from '../../images/im6 2.webp';
 
 const PLAN_METRICS = [
   { value: 'Clinical', label: 'Experts' },

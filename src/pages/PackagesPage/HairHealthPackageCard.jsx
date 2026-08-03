@@ -1,5 +1,5 @@
 import React from 'react';
-import hairHealthFemaleCardBg from '../../images/PackagesPage/hair-health-female-card-bg.png';
+import hairHealthFemaleCardBg from '../../images/PackagesPage/hair-health-female-card-bg.webp';
 import hairHealthMaleCardBg from '../../images/PackagesPage/hair-health-male-card-bg.png';
 import PackageFaceCard, {
   getPackageTitle,

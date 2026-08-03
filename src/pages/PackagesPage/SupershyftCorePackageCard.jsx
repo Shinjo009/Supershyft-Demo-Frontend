@@ -1,6 +1,6 @@
 import React from 'react';
-import supershyftCoreCardBg from '../../images/PackagesPage/supershyft-core-card-bg.png';
-import supershyftCorePlusCardBg from '../../images/PackagesPage/supershyft-core-plus-card-bg.png';
+import supershyftCoreCardBg from '../../images/PackagesPage/supershyft-core-card-bg.webp';
+import supershyftCorePlusCardBg from '../../images/PackagesPage/supershyft-core-plus-card-bg.webp';
 import elitePerformanceGradient from '../../images/PackagesPage/Gradient.svg';
 import { getComplimentaryConsultationContent } from '../../utils/complimentaryConsultation';
 import {

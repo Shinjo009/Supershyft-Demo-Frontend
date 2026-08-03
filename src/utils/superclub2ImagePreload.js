@@ -4,12 +4,12 @@
  */
 import imgPaddle2 from '../images/Superclub2/Paddle 2.svg';
 import imgCycling from '../images/Superclub2/Cycling.svg';
-import imgRunning from '../images/Superclub2/Running.svg';
+import imgRunning from '../images/Superclub2/Running.webp';
 import imgBadminton from '../images/Superclub2/Badminton2.svg';
-import imgYoga from '../images/Superclub2/Yoga2.svg';
-import imgPilates from '../images/Superclub2/Pilates.svg';
-import imgGym from '../images/Superclub2/Gym.svg';
-import imgFootball from '../images/Superclub2/Football.svg';
+import imgYoga from '../images/Superclub2/Yoga2.webp';
+import imgPilates from '../images/Superclub2/Pilates.webp';
+import imgGym from '../images/Superclub2/Gym.webp';
+import imgFootball from '../images/Superclub2/Football.webp';
 import imgCricket from '../images/Superclub2/Cricket (1).svg';
 import imgMeditation from '../images/Superclub2/Meditation.svg';
 
