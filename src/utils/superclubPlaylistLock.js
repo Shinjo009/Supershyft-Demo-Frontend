@@ -11,7 +11,7 @@ export const SUPERCLUB_PLAYLIST_FLOW_DEV_UNLOCK = false;
  * Temporary: mount Super Club v1 routes (swipe, playlist, results) for QA.
  * Set to `false` before release.
  */
-export const SUPERCLUB_V1_SCREENS_ENABLED = true;
+export const SUPERCLUB_V1_SCREENS_ENABLED = false;
 
 /** Matches empty-submit default on early-access (four chips in list order). */
 export function getDefaultSuperclubPlaylistPayload() {

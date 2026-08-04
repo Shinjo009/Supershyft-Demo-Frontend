@@ -10,6 +10,8 @@
  */
 
 import { prefetchPackagesPageData } from '../services/diagnosticPackagesService';
+import { preloadPackageCardImages } from './packagesImagePreload';
+import { preloadSuperclub2TileImages } from './superclub2ImagePreload';
 
 const APP_ROUTE_LOADERS = {
   home: () => import('../pages/HomePage'),
@@ -17,6 +19,7 @@ const APP_ROUTE_LOADERS = {
   'super-sync': () => import('../pages/DoctorsPage'),
   otp: () => import('../pages/OTPPage'),
   signup: () => import('../pages/SignupPage'),
+  'health-insights': () => import('../pages/HealthInsightsPage'),
   'health-scan-index': () => import('../pages/HealthScanIndexPage'),
   profile: () => import('../pages/ProfilePage'),
   'all-appointments': () => import('../pages/AllAppointmentsPage'),
@@ -43,9 +46,6 @@ const APP_ROUTE_LOADERS = {
   'super-club': () => import('../pages/Superclub2/Superclub2Page'),
   'super-club-early-access': () => import('../pages/Superclub2/SuperclubEarlyAccessPage'),
   'super-club-playlist-confirm': () => import('../pages/Superclub2/SuperclubPlaylistConfirmPage'),
-  'super-club-swipe': () => import('../pages/SuperClubPage/SuperClubPage'),
-  'super-club-v1-playlist': () => import('../pages/SuperClubPage/SuperClubPlaylistPage'),
-  'super-club-2': () => import('../pages/SuperClubPage/SuperClubPage2'),
   'disease-risk-analysis': () => import('../pages/DiseaseRiskAnalysisPage'),
   'disease-detail': () => import('../pages/DiseaseDetailPage'),
 };
@@ -84,6 +84,10 @@ export const prefetchRouteChunk = (id) => {
     try {
       if (id === 'packages') {
         prefetchPackagesPageData();
+        void preloadPackageCardImages();
+      }
+      if (id === 'super-club' || id === 'super-club-playlist-confirm') {
+        void preloadSuperclub2TileImages();
       }
       await loader();
     } catch (error) {
@@ -117,7 +121,8 @@ const LIKELY_NEXT_ROUTES = {
   splash: ['login'],
   login: ['otp'],
   signup: ['otp'],
-  otp: ['home'],
+  otp: ['health-insights'],
+  'health-insights': ['home'],
   home: ['packages', 'profile', 'blood-markers'],
   profile: ['edit-profile', 'home'],
   packages: ['home'],

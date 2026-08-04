@@ -3,11 +3,8 @@ import { useState, useEffect, useRef, Suspense, lazy, useCallback, useMemo } fro
 import { flushSync } from 'react-dom';
 import SplashScreen from './pages/SplashScreen';
 import LoginPage from './pages/LoginPage';
-import { getSuperClubLikedSportIds } from './pages/SuperClubPage/superClubStorage';
-import { getSuperClubSportsByIds } from './pages/SuperClubPage/superClubSportImages';
 import {
   SUPERCLUB_PLAYLIST_FLOW_DEV_UNLOCK,
-  SUPERCLUB_V1_SCREENS_ENABLED,
 } from './utils/superclubPlaylistLock';
 import { sendOtp, resendOtp, verifyOtp, refreshToken, logout } from './services/authService';
 import { createUser, getMyProfiles, saveSuperclubMcqPreferences, getMyUpcomingSlot } from './services/usersService';
@@ -43,7 +40,6 @@ import {
   extractTokensFromResponse,
 } from './utils/authStorage';
 import { SESSION_EXPIRED_EVENT, logAuthError } from './utils/sessionAuth';
-import { trackAppScreen } from './analytics/googleAnalytics';
 import AppTooltipTour from './components/AppTooltipTour/AppTooltipTour';
 import {
   prefetchNavbarRoutes,
@@ -99,12 +95,10 @@ const CreateCustomPackagePage = lazy(() => import('./pages/CreateCustomPackagePa
 const DoctorsPage = lazy(() => import('./pages/DoctorsPage'));
 const ExpertDetailsPage = lazy(() => import('./pages/ExpertDetailsPage'));
 const IntegratedHealthProgramPage = lazy(() => import('./pages/IntegratedHealthProgramPage'));
-const SuperClubPage = lazy(() => import('./pages/SuperClubPage/SuperClubPage'));
-const SuperClubPlaylistPage = lazy(() => import('./pages/SuperClubPage/SuperClubPlaylistPage'));
+const HealthInsightsPage = lazy(() => import('./pages/HealthInsightsPage'));
 const Superclub2Page = lazy(() => import('./pages/Superclub2/Superclub2Page'));
 const SuperclubEarlyAccessPage = lazy(() => import('./pages/Superclub2/SuperclubEarlyAccessPage'));
 const SuperclubPlaylistConfirmPage = lazy(() => import('./pages/Superclub2/SuperclubPlaylistConfirmPage'));
-const SuperClubPage2 = lazy(() => import('./pages/SuperClubPage/SuperClubPage2'));
 const DiseaseRiskAnalysisPage = lazy(() => import('./pages/DiseaseRiskAnalysisPage'));
 const DiseaseDetailPage = lazy(() => import('./pages/DiseaseDetailPage'));
 
@@ -114,6 +108,7 @@ const SWIPE_BACK_BLOCKED_PAGES = new Set([
   'signup',
   'otp',
   'splash',
+  'health-insights',
   'super-club-playlist-confirm',
 ]);
 
@@ -305,11 +300,6 @@ function App() {
   const [canSwipeBack, setCanSwipeBack] = useState(false);
   const [preloadedHomeData, setPreloadedHomeData] = useState(null);
   const [forceHomeApiRefresh, setForceHomeApiRefresh] = useState(false);
-  const [superClubLikedSportIds, setSuperClubLikedSportIds] = useState(() => getSuperClubLikedSportIds());
-  const handleSuperClubOnboardingComplete = useCallback((likedIds) => {
-    setSuperClubLikedSportIds(Array.isArray(likedIds) ? likedIds : []);
-    setCurrentPage('super-club-2');
-  }, []);
   const handleNavigateToBloodMarkerDetail = useCallback((row) => {
     setBloodMarkerDetailFromHome(row);
     setCurrentPage('blood-markers');
@@ -439,8 +429,6 @@ function App() {
   }, [currentPage]);
 
   useEffect(() => {
-    trackAppScreen(currentPage);
-
     const previousPage = previousPageRef.current;
 
     if (currentPage === 'home') {
@@ -1162,7 +1150,7 @@ function App() {
       }
 
       await preloadHomeScreenData();
-      finishAuthenticatedBootstrap('home', { useLockedLanding: true });
+      finishAuthenticatedBootstrap('health-insights', { useLockedLanding: true });
     };
 
     trySessionRestore();
@@ -1387,6 +1375,16 @@ function App() {
     }
   };
 
+  const handleHealthInsightsGetStarted = async () => {
+    prefetchRouteChunk('home');
+    try {
+      await preloadHomeScreenData();
+    } catch {
+      /* HomePage will recover via its own fetch */
+    }
+    applyLockedLanding('home');
+  };
+
   useEffect(() => {
     if (preloadedHomeData != null) {
       return undefined;
@@ -1532,7 +1530,7 @@ function App() {
     }
 
     await preloadHomeScreenData();
-    applyLockedLanding('home');
+    applyLockedLanding('health-insights');
   };
 
   const resetAppSession = useCallback(() => {
@@ -1757,6 +1755,13 @@ function App() {
         />
       )}
 
+      {currentPage === 'health-insights' && (
+        <HealthInsightsPage
+          userName={userName || 'there'}
+          onGetStarted={handleHealthInsightsGetStarted}
+        />
+      )}
+
       {currentPage === 'home' && (
         <HomePage
           key={`home-${selectedAccountId ?? currentUserId ?? 'guest'}`}
@@ -1865,62 +1870,6 @@ function App() {
           }}
           onNavigateToSuperClub={navigateToSuperClubFlow}
           onStayUpdated={navigateToHome}
-        />
-      )}
-
-      {SUPERCLUB_V1_SCREENS_ENABLED && currentPage === 'super-club-swipe' && (
-        <SuperClubPage
-          userName={userName}
-          onMenuClick={() => {
-            setCurrentPage('profile');
-          }}
-          onNavigateHome={navigateToHome}
-          onNavigateToDoctors={() => {
-            setCurrentPage('doctors');
-          }}
-          onNavigateToPackages={() => {
-            setCurrentPage('packages');
-          }}
-          onOnboardingComplete={handleSuperClubOnboardingComplete}
-        />
-      )}
-
-      {SUPERCLUB_V1_SCREENS_ENABLED && currentPage === 'super-club-v1-playlist' && (
-        <SuperClubPlaylistPage
-          userName={userName}
-          onMenuClick={() => {
-            setCurrentPage('profile');
-          }}
-          onNavigateHome={navigateToHome}
-          onNavigateToDoctors={() => {
-            setCurrentPage('doctors');
-          }}
-          onNavigateToPackages={() => {
-            setCurrentPage('packages');
-          }}
-          onJoinEarly={() => {
-            setCurrentPage('super-club');
-          }}
-        />
-      )}
-
-      {SUPERCLUB_V1_SCREENS_ENABLED && currentPage === 'super-club-2' && (
-        <SuperClubPage2
-          userName={userName}
-          likedSports={getSuperClubSportsByIds(superClubLikedSportIds)}
-          onMenuClick={() => {
-            setCurrentPage('profile');
-          }}
-          onNavigateHome={navigateToHome}
-          onNavigateToDoctors={() => {
-            setCurrentPage('doctors');
-          }}
-          onNavigateToPackages={() => {
-            setCurrentPage('packages');
-          }}
-          onNavigateToSuperClub={navigateToSuperClubFlow}
-          onStayUpdated={navigateToHome}
-          onSelectSport={() => {}}
         />
       )}
 
@@ -2236,15 +2185,6 @@ function App() {
           onOpenAllAppointments={() => {
             console.log('Navigate to All Appointments');
             setCurrentPage('all-appointments');
-          }}
-          onOpenScheduledScreen1={() => {
-            setCurrentPage('scheduled-design-screen-1');
-          }}
-          onOpenScheduledScreen2={() => {
-            setCurrentPage('scheduled-design-screen-2');
-          }}
-          onOpenScheduledScreen3={() => {
-            setCurrentPage('scheduled-design-screen-3');
           }}
           onOpenAddAccount={() => {
             console.log('Navigate to Add Account');

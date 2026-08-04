@@ -3,16 +3,16 @@ import Header from '../../components/HomePage/Header';
 import NavBar from '../../components/NavBar';
 import './Superclub2Page.css';
 
-import imgPaddle2 from '../../images/Superclub2/Paddle 2.svg';
-import imgCycling from '../../images/Superclub2/Cycling.svg';
+import imgPaddle2 from '../../images/Superclub2/Paddle 2.webp';
+import imgCycling from '../../images/Superclub2/Cycling.webp';
 import imgRunning from '../../images/Superclub2/Running.webp';
-import imgBadminton from '../../images/Superclub2/Badminton2.svg';
+import imgBadminton from '../../images/Superclub2/Badminton2.webp';
 import imgYoga from '../../images/Superclub2/Yoga2.webp';
 import imgPilates from '../../images/Superclub2/Pilates.webp';
 import imgGym from '../../images/Superclub2/Gym.webp';
 import imgFootball from '../../images/Superclub2/Football.webp';
-import imgCricket from '../../images/Superclub2/Cricket (1).svg';
-import imgMeditation from '../../images/Superclub2/Meditation.svg';
+import imgCricket from '../../images/Superclub2/Cricket (1).webp';
+import imgMeditation from '../../images/Superclub2/Meditation.webp';
 import { preloadSuperclub2TileImages } from '../../utils/superclub2ImagePreload';
 
 /** One duplicated slab (half of the stacked track) scrolls by in this many ms. */
@@ -44,10 +44,10 @@ const TILES = [
   { id: 'padel-2', title: 'Padel Games', src: imgPaddle2, col: '1 / 3', row: '8 / 9', variant: 'gradient-bottom' },
 ];
 
-function SportMasonryGrid({ slabKey, eager }) {
+function SportMasonryGrid({ slabKey, eagerCount = 0 }) {
   return (
     <div className="superclub2__grid">
-      {TILES.map((tile) => (
+      {TILES.map((tile, index) => (
         <article
           key={`${tile.id}-${slabKey}`}
           className={`superclub2__tile superclub2__tile--${tile.variant}`}
@@ -59,8 +59,9 @@ function SportMasonryGrid({ slabKey, eager }) {
               alt=""
               className="superclub2__tile-img"
               draggable={false}
-              loading={eager ? 'eager' : 'lazy'}
+              loading={index < eagerCount ? 'eager' : 'lazy'}
               decoding="async"
+              fetchPriority={index < 2 && eagerCount > 0 ? 'high' : 'auto'}
             />
           </div>
           {tile.variant === 'gradient-bottom' ? <div className="superclub2__tile-shade superclub2__tile-shade--bottom" aria-hidden /> : null}
@@ -222,10 +223,10 @@ export default function Superclub2Page({
         <div className="superclub2__bg-strip-viewport">
           <div className="superclub2__marquee" ref={marqueeRef}>
             <div className="superclub2__marquee-slab">
-              <SportMasonryGrid slabKey="a" eager />
+              <SportMasonryGrid slabKey="a" eagerCount={4} />
             </div>
             <div className="superclub2__marquee-slab">
-              <SportMasonryGrid slabKey="b" eager={false} />
+              <SportMasonryGrid slabKey="b" eagerCount={0} />
             </div>
           </div>
         </div>

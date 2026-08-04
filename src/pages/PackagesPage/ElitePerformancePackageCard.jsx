@@ -1,6 +1,6 @@
 import React from 'react';
-import elitePerformanceFemaleCardBg from '../../images/PackagesPage/elite-performance-female-card-bg.png';
-import elitePerformanceMaleCardBg from '../../images/PackagesPage/elite-performance-male-card-bg.png';
+import elitePerformanceFemaleCardBg from '../../images/PackagesPage/elite-performance-female-card-bg.webp';
+import elitePerformanceMaleCardBg from '../../images/PackagesPage/elite-performance-male-card-bg.webp';
 import elitePerformanceGradient from '../../images/PackagesPage/Gradient.svg';
 import { getComplimentaryConsultationContent } from '../../utils/complimentaryConsultation';
 import { getPackageGenderSuitability } from '../../utils/packageGenderIcon';
@@ -36,7 +36,7 @@ const ElitePerformancePackageCard = ({
   const consultation = getComplimentaryConsultationContent(pkg?.apiData || pkg);
   const badges = getPopularGenderBadges(pkg);
   const displayTitle = normalizePackageTitle(pkg?.title || pkg?.apiData?.package_name) || null;
-  const cardBg = isFemale ? elitePerformanceFemaleCardBg : elitePerformanceMaleCardBg;
+  const cardBg = isFemale ? elitePerformanceMaleCardBg : elitePerformanceFemaleCardBg;
   const cardClassName = [
     'packages-card',
     'packages-card--elite-performance',

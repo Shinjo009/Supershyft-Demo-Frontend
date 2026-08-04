@@ -1091,7 +1091,7 @@ const PackageDetailsPage = ({ onBack, variant = 'default', profileName = 'User',
     if (tabKey === 'faq') {
       setActiveOverlay('');
       if (faqSectionRef.current) {
-        faqSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        faqSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
       return;
     }

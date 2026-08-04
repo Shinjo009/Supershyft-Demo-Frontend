@@ -36,6 +36,10 @@ const packageBase = ({
   popular = false,
   hours = 48,
   samples = 'both',
+  complementaryNutritionist = true,
+  complementaryDoctor = false,
+  aboutText =
+    'A comprehensive metabolic and performance panel.\nDesigned for early risk detection and actionable insights.',
 }) => ({
   diagnostic_package_id: id,
   package_name: name,
@@ -55,8 +59,7 @@ const packageBase = ({
     },
   ],
   fasting_hours: '10-12 hours',
-  about_text:
-    'A comprehensive metabolic and performance panel.\nDesigned for early risk detection and actionable insights.',
+  about_text: aboutText,
   reasons: [
     {
       reason_text:
@@ -65,6 +68,8 @@ const packageBase = ({
   ],
   bookings_count: 12000 + id,
   samples_required: samples,
+  complementary_nutritionist: complementaryNutritionist,
+  complementary_doctor: complementaryDoctor,
 });
 
 export const createInitialDemoState = () => ({
@@ -181,42 +186,42 @@ export const createInitialDemoState = () => ({
     },
   ],
   overview: {
-    metabolic_age: 31,
+    metabolic_age: 36,
     positive_wins: {
       healthy_habits: [
         { habit_label: 'Improved Sleep' },
         { habit_name: 'Better Hydration' },
-        'Consistent Activity',
+        'Weekly Walks',
       ],
       healthy_profiles: [
-        { name: 'Liver Profile' },
+        { name: 'Kidney Profile' },
         { label: 'Thyroid Profile' },
-        'Kidney Profile',
+        'Haematology',
       ],
       low_risk: [
-        { name: 'Thyroid Health', risk_score_scaled: 18 },
-        { name: 'Cardiac Health', risk_score_scaled: 22 },
-        { name: 'Obesity', risk_score_scaled: 28 },
+        { name: 'Thyroid Health', risk_score_scaled: 22 },
+        { name: 'Cardiac Health', risk_score_scaled: 34 },
+        { name: 'Obesity', risk_score_scaled: 40 },
       ],
     },
     risk_analysis: [
       {
         code: 'metabolic_syndrome',
         name: 'Metabolic Syndrome',
-        risk_score_scaled: 68,
-        disease_percentile: 72,
+        risk_score_scaled: 58,
+        disease_percentile: 62,
       },
       {
         code: 'dyslipidemia',
         name: 'Dyslipidemia',
-        risk_score_scaled: 55,
-        disease_percentile: 61,
+        risk_score_scaled: 54,
+        disease_percentile: 57,
       },
       {
         code: 'type_2_diabetes',
         name: 'Type 2 Diabetes',
-        risk_score_scaled: 42,
-        disease_percentile: 48,
+        risk_score_scaled: 46,
+        disease_percentile: 50,
       },
     ],
   },
@@ -227,7 +232,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'Hemoglobin',
           parameter_key: 'hemoglobin',
-          value: 14.2,
+          value: 14.1,
           lower_range: 13.0,
           higher_range: 17.0,
           unit: 'g/dL',
@@ -236,7 +241,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'WBC Count',
           parameter_key: 'wbc',
-          value: 6.8,
+          value: 7.4,
           lower_range: 4.0,
           higher_range: 11.0,
           unit: '10^3/uL',
@@ -250,7 +255,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'Albumin',
           parameter_key: 'albumin',
-          value: 4.2,
+          value: 4.1,
           lower_range: 3.5,
           higher_range: 5.2,
           unit: 'g/dL',
@@ -260,7 +265,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'ALT (SGPT)',
           parameter_key: 'alt',
-          value: 48,
+          value: 42,
           lower_range: 7,
           higher_range: 56,
           unit: 'U/L',
@@ -269,7 +274,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'AST (SGOT)',
           parameter_key: 'ast',
-          value: 32,
+          value: 34,
           lower_range: 10,
           higher_range: 40,
           unit: 'U/L',
@@ -283,7 +288,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'LDL Cholesterol',
           parameter_key: 'ldl',
-          value: 142,
+          value: 138,
           lower_range: 0,
           higher_range: 100,
           unit: 'mg/dL',
@@ -292,7 +297,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'HDL Cholesterol',
           parameter_key: 'hdl',
-          value: 38,
+          value: 39,
           lower_range: 40,
           higher_range: 60,
           unit: 'mg/dL',
@@ -301,7 +306,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'Triglycerides',
           parameter_key: 'triglycerides',
-          value: 168,
+          value: 162,
           lower_range: 0,
           higher_range: 150,
           unit: 'mg/dL',
@@ -315,7 +320,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'TSH',
           parameter_key: 'tsh',
-          value: 2.4,
+          value: 2.6,
           reference_range: '0.40 - 4.50',
           unit: 'mIU/L',
           diagnostic_test_id: 405,
@@ -323,7 +328,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'Free T4',
           parameter_key: 'ft4',
-          value: 1.2,
+          value: 1.1,
           lower_range: 0.8,
           higher_range: 1.8,
           unit: 'ng/dL',
@@ -337,7 +342,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'Creatinine',
           parameter_key: 'creatinine',
-          value: 0.9,
+          value: 0.95,
           lower_range: 0.6,
           higher_range: 1.2,
           unit: 'mg/dL',
@@ -346,7 +351,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'eGFR',
           parameter_key: 'egfr',
-          value: 98,
+          value: 94,
           lower_range: 90,
           higher_range: 120,
           unit: 'mL/min/1.73m2',
@@ -360,7 +365,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'HbA1c',
           parameter_key: 'hba1c',
-          value: 5.6,
+          value: 5.7,
           lower_range: 4.0,
           higher_range: 5.6,
           unit: '%',
@@ -369,7 +374,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'Fasting Glucose',
           parameter_key: 'glucose_fasting',
-          value: 98,
+          value: 102,
           lower_range: 70,
           higher_range: 99,
           unit: 'mg/dL',
@@ -383,7 +388,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'Vitamin D',
           parameter_key: 'vitamin_d',
-          value: 28,
+          value: 24,
           lower_range: 30,
           higher_range: 100,
           unit: 'ng/mL',
@@ -392,7 +397,7 @@ export const createInitialDemoState = () => ({
         {
           test_name: 'Vitamin B12',
           parameter_key: 'vitamin_b12',
-          value: 420,
+          value: 310,
           lower_range: 200,
           higher_range: 900,
           unit: 'pg/mL',
@@ -402,26 +407,26 @@ export const createInitialDemoState = () => ({
     },
   ],
   riskAnalysis: {
-    metabolic_score: 58,
+    metabolic_score: 54,
     diseases: [
-      { code: 'obesity', name: 'Obesity', risk_score_scaled: 55 },
-      { code: 'oxidative_stress', name: 'Oxidative Stress', risk_score_scaled: 72 },
-      { code: 'metabolic_syndrome', name: 'Metabolic Syndrome', risk_score_scaled: 68 },
-      { code: 'hypertension', name: 'Hypertension', risk_score_scaled: 45 },
-      { code: 'type_2_diabetes', name: 'Type 2 Diabetes', risk_score_scaled: 42 },
-      { code: 'dyslipidemia', name: 'Dyslipidemia', risk_score_scaled: 55 },
-      { code: 'cardiac_health', name: 'Cardiac Health', risk_score_scaled: 35 },
-      { code: 'nafld', name: 'NAFLD', risk_score_scaled: 48 },
-      { code: 'thyroid_health', name: 'Thyroid Health', risk_score_scaled: 18 },
+      { code: 'obesity', name: 'Obesity', risk_score_scaled: 52 },
+      { code: 'oxidative_stress', name: 'Oxidative Stress', risk_score_scaled: 58 },
+      { code: 'metabolic_syndrome', name: 'Metabolic Syndrome', risk_score_scaled: 58 },
+      { code: 'hypertension', name: 'Hypertension', risk_score_scaled: 44 },
+      { code: 'type_2_diabetes', name: 'Type 2 Diabetes', risk_score_scaled: 46 },
+      { code: 'dyslipidemia', name: 'Dyslipidemia', risk_score_scaled: 54 },
+      { code: 'cardiac_health', name: 'Cardiac Health', risk_score_scaled: 34 },
+      { code: 'nafld', name: 'NAFLD', risk_score_scaled: 47 },
+      { code: 'thyroid_health', name: 'Thyroid Health', risk_score_scaled: 22 },
     ],
   },
   diseaseDetails: {
     metabolic_syndrome: {
       code: 'metabolic_syndrome',
       name: 'Metabolic Syndrome',
-      risk_score_scaled: 68,
-      disease_percentile: 72,
-      lifestyle_contribution: 55,
+      risk_score_scaled: 58,
+      disease_percentile: 62,
+      lifestyle_contribution: 52,
       meaning:
         'Metabolic syndrome reflects a cluster of markers linked to insulin resistance, central fat, and long-term cardiometabolic risk.',
       causes_when_high: [
@@ -444,9 +449,9 @@ export const createInitialDemoState = () => ({
     dyslipidemia: {
       code: 'dyslipidemia',
       name: 'Dyslipidemia',
-      risk_score_scaled: 55,
-      disease_percentile: 61,
-      lifestyle_contribution: 48,
+      risk_score_scaled: 54,
+      disease_percentile: 57,
+      lifestyle_contribution: 50,
       meaning:
         'Dyslipidemia indicates an imbalance in blood lipids that can raise long-term cardiovascular risk.',
       causes_when_high: ['High saturated fat intake', 'Low activity', 'Genetic predisposition'],
@@ -459,9 +464,9 @@ export const createInitialDemoState = () => ({
     type_2_diabetes: {
       code: 'type_2_diabetes',
       name: 'Type 2 Diabetes',
-      risk_score_scaled: 42,
-      disease_percentile: 48,
-      lifestyle_contribution: 40,
+      risk_score_scaled: 46,
+      disease_percentile: 50,
+      lifestyle_contribution: 44,
       meaning:
         'Type 2 diabetes risk reflects how well your body manages blood sugar over time.',
       causes_when_high: ['Insulin resistance', 'Sedentary lifestyle', 'Family history'],
@@ -474,23 +479,23 @@ export const createInitialDemoState = () => ({
   },
   healthSpanIndex: {
     fitness_score: 78,
-    nutrition_score: 72,
-    lifestyle_score: 81,
+    nutrition_score: 36,
+    lifestyle_score: 58,
     goal_label: 'Weight Loss',
     gender: 'male',
     fitness: {
       goal_label: 'Weight Loss',
       gender: 'male',
-      waist: 34,
+      waist: 36,
       ideal_waist: { low: 31, high: 35, unit: 'in' },
-      blood_pressure: { systolic: 118, diastolic: 76, unit: 'mmHg' },
+      blood_pressure: { systolic: 128, diastolic: 82, unit: 'mmHg' },
       basal_metabolic_rate: {
-        value: 1680,
+        value: 1640,
         unit: 'kcal/day',
         healthy_range: '1600-1800',
       },
       estimated_body_fat: {
-        value: 22,
+        value: 26,
         unit: '%',
         healthy_range: '18-24',
       },
@@ -500,40 +505,40 @@ export const createInitialDemoState = () => ({
     nutrition: {
       goal_label: 'Weight Loss',
       carbs: {
-        estimated_low: 40,
-        estimated_high: 45,
+        estimated_low: 48,
+        estimated_high: 55,
         ideal_low: 35,
         ideal_high: 45,
       },
       fats: {
-        estimated_low: 26,
-        estimated_high: 28,
+        estimated_low: 30,
+        estimated_high: 34,
         ideal_low: 25,
         ideal_high: 30,
       },
       protein: {
-        estimated_low: 25,
-        estimated_high: 28,
+        estimated_low: 18,
+        estimated_high: 22,
         ideal_low: 25,
         ideal_high: 30,
       },
       fibre: {
-        estimated_low: 28,
-        estimated_high: 32,
+        estimated_low: 18,
+        estimated_high: 22,
         ideal_low: 30,
         ideal_high: 40,
       },
       water: {
-        estimated_litres: 2.4,
+        estimated_litres: 1.8,
         ideal_low_litres: 2.5,
         ideal_high_litres: 3.5,
       },
     },
     lifestyle: {
-      physical_activity: '3-4 hours of moderate activity / week',
+      physical_activity: '1-2 hours of light activity / week',
       smoke: 'Never',
-      alcohol: 'Occasional',
-      sleep: '6-7 hours',
+      alcohol: 'Weekly',
+      sleep: '5-6 hours',
       family_history: 'Type 2 Diabetes, Hypertension',
     },
   },
@@ -548,6 +553,8 @@ export const createInitialDemoState = () => ({
       gender: 'male',
       chip: 'performance',
       popular: true,
+      aboutText:
+        'This is a Men Peak Package is designed to give a complete picture of men’s health, combining essential blood tests with key vitamins like Vitamin D and B12, along with ESR to detect inflammation.\nIt helps uncover early signs of fatigue, hormonal imbalance, metabolic issues, and underlying infections—supporting stronger energy, endurance, and overall vitality.',
     }),
     packageBase({
       id: 302,

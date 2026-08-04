@@ -10,22 +10,12 @@ import {
   listPublicDiagnosticPackageFilterChips,
 } from '../../services/diagnosticPackagesService';
 import {
-  loadRazorpayScript,
-  getDefaultRazorpayKeyId,
-} from '../../services/paymentService';
-import {
-  bookBioAiBatch,
   buildAvailableSlotsPayload,
-  buildBookPayPayload,
-  extractBioAiBookingMembers,
-  getBioAiBookingFailureMessage,
-  getPrimaryBioAiBookingId,
   buildCheckServiceAvailabilityPayload,
   buildLockSlotsPayload,
   AREA_NOT_SERVICEABLE_MESSAGE,
   checkServiceAvailability,
   chunkScheduleSlots,
-  createBookPayOrder,
   fetchAvailableSlots,
   formatApiSlotTimeToDisplay,
   formatBloodCollectionTimeSlot,
@@ -34,7 +24,7 @@ import {
   mapServiceAvailabilityByUserId,
   normalizeAvailableSlotsForUi,
 } from '../../services/bookingService';
-import { PAYMENT_DEMO_MODE, BACKEND_ENABLED, DEMO_MODE } from '../../config/appConfig';
+import { BACKEND_ENABLED, DEMO_MODE } from '../../config/appConfig';
 import {
   buildResolvedAddressFromEngagement,
   buildServiceAvailabilityMapFromEngagement,
@@ -1599,38 +1589,7 @@ const PatientSelectionOverlay = ({
 
   const handleDetailsContinueToPayment = () => {
     setBioBookingError('');
-    if (!DATA_API_ENABLED || customFlow) {
-      setView('payment');
-      return;
-    }
-
-    try {
-      buildBookPayPayload({
-        selectedPatients,
-        getNumericPatientUserId,
-        serviceAvailabilityByUserId,
-      });
-      setView('payment');
-    } catch (err) {
-      setBioBookingError(err?.message || 'Complete address and schedule before continuing to payment.');
-    }
-  };
-
-  const confirmHealthiansBookingAfterPayment = async (razorpayResponse) => {
-    const bioResponse = await bookBioAiBatch({
-      razorpay_payment_id: razorpayResponse?.razorpay_payment_id,
-      razorpay_order_id: razorpayResponse?.razorpay_order_id,
-      razorpay_signature: razorpayResponse?.razorpay_signature,
-    });
-    const members = extractBioAiBookingMembers(bioResponse);
-    const failureMessage = getBioAiBookingFailureMessage(members);
-    if (failureMessage) {
-      throw new Error(failureMessage);
-    }
-    return getPrimaryBioAiBookingId(members)
-      || bioResponse?.data?.razorpay_payment_id
-      || razorpayResponse?.razorpay_payment_id
-      || null;
+    setView('payment');
   };
 
   const getPaymentResultTitle = () => {
@@ -1654,122 +1613,16 @@ const PatientSelectionOverlay = ({
         throw new Error('Select a valid diagnostic package before payment.');
       }
 
-      if (PAYMENT_DEMO_MODE && !BACKEND_ENABLED) {
-        setConfirmedBookingId(`DEMO-${Date.now().toString(36).toUpperCase()}`);
-        setPaymentOutcome('success');
-        paymentSuccessRef.current = true;
-        setView('confirmed');
-        if (typeof onBookingConfirmed === 'function') {
-          onBookingConfirmed();
-        }
-        setPaymentSubmitting(false);
-        return;
+      setConfirmedBookingId(`DEMO-${Date.now().toString(36).toUpperCase()}`);
+      setPaymentOutcome('success');
+      paymentSuccessRef.current = true;
+      setView('confirmed');
+      if (typeof onBookingConfirmed === 'function') {
+        onBookingConfirmed();
       }
-
-      const payPayload = buildBookPayPayload({
-        selectedPatients,
-        getNumericPatientUserId,
-        serviceAvailabilityByUserId,
-      });
-
-      await loadRazorpayScript();
-      const order = await createBookPayOrder(payPayload);
-
-      const key = order.keyId || getDefaultRazorpayKeyId();
-      if (!key) {
-        throw new Error('Set REACT_APP_RAZORPAY_KEY_ID or return key_id from /book/pay.');
-      }
-
-      const options = {
-        key,
-        amount: order.amount,
-        currency: order.currency || 'INR',
-        order_id: order.orderId,
-        name: 'Super Shyft',
-        description: selectedPatients.length > 1
-          ? `Diagnostic packages (${selectedPatients.length} members)`
-          : (getPackageForPatient(selectedPatients?.[0]?.id)?.name || 'Diagnostic package booking'),
-        theme: { color: '#296359' },
-        prefill: {
-          name: [formData.firstName, formData.lastName].filter(Boolean).join(' ') || undefined,
-          email: formData.email || undefined,
-          contact: (formData.phone || '').replace(/\D/g, '').slice(-10) || undefined,
-        },
-        handler(response) {
-          paymentHandlerInvokedRef.current = true;
-          setPaymentSubmitting(true);
-          void (async () => {
-            try {
-              paymentSuccessRef.current = true;
-
-              let healthiansBookingId = null;
-              if (BACKEND_ENABLED && !customFlow) {
-                healthiansBookingId = await confirmHealthiansBookingAfterPayment(response);
-              }
-
-              setConfirmedBookingId(
-                healthiansBookingId
-                || response.razorpay_payment_id
-                || order.bookingId
-                || order.bookingIds?.[0]
-                || '—',
-              );
-              setPaymentOutcome('success');
-              setPaymentError(null);
-              setView('confirmed');
-              if (typeof onBookingConfirmed === 'function') {
-                onBookingConfirmed();
-              }
-            } catch (err) {
-              const paymentWasVerified = paymentSuccessRef.current;
-              setConfirmedBookingId(
-                response.razorpay_payment_id
-                || order.bookingIds?.[0]
-                || response.razorpay_order_id
-                || '—',
-              );
-              setPaymentOutcome(paymentWasVerified ? 'booking_failed' : 'payment_failed');
-              setPaymentError(
-                paymentWasVerified
-                  ? (err?.message || 'Payment succeeded but lab booking could not be confirmed. Contact support with your payment ID.')
-                  : (err?.message || 'Payment could not be completed. If you were charged, contact support.'),
-              );
-              setView('confirmed');
-            } finally {
-              setPaymentSubmitting(false);
-            }
-          })();
-        },
-        modal: {
-          ondismiss() {
-            if (paymentHandlerInvokedRef.current || paymentSuccessRef.current) {
-              return;
-            }
-
-            setConfirmedBookingId(order.bookingIds?.[0] || order.orderId || '—');
-            setPaymentOutcome('payment_failed');
-            setPaymentError('Payment was cancelled or could not be completed.');
-            setView('confirmed');
-            setPaymentSubmitting(false);
-          },
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', (response) => {
-        paymentHandlerInvokedRef.current = true;
-        const reason = response?.error?.description
-          || response?.error?.reason
-          || 'Payment could not be completed.';
-        setConfirmedBookingId(order.bookingIds?.[0] || order.orderId || '—');
-        setPaymentOutcome('payment_failed');
-        setPaymentError(reason);
-        setView('confirmed');
-        setPaymentSubmitting(false);
-      });
-      rzp.open();
     } catch (err) {
-      setPaymentError(err.message || 'Could not start payment.');
+      setPaymentError(err.message || 'Could not complete booking.');
+    } finally {
       setPaymentSubmitting(false);
     }
   };

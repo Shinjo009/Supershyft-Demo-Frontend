@@ -1,6 +1,6 @@
 import React from 'react';
-import peakPerformanceFemaleCardBg from '../../images/PackagesPage/peak-performance-female-card-bg.png';
-import peakPerformanceMaleCardBg from '../../images/PackagesPage/peak-performance-male-card-bg.png';
+import peakPerformanceFemaleCardBg from '../../images/PackagesPage/peak-performance-female-card-bg.webp';
+import peakPerformanceMaleCardBg from '../../images/PackagesPage/peak-performance-male-card-bg.webp';
 import elitePerformanceGradient from '../../images/PackagesPage/Gradient.svg';
 import { getComplimentaryConsultationContent } from '../../utils/complimentaryConsultation';
 import { getPackageGenderSuitability } from '../../utils/packageGenderIcon';

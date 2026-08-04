@@ -64,7 +64,8 @@
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 168px 12px 92px;
+  /* Bottom clears NavBar2 (~56px) with a tight buffer — avoid large empty scroll gap */
+  padding: 168px 12px 64px;
   box-sizing: border-box;
   touch-action: pan-y;
   overscroll-behavior-x: none;
@@ -566,11 +567,11 @@
 }
 
 .packages-card--elite-performance-female .packages-card__elite-photo {
-  inset: -147px -15px 102px -1px;
+  inset: -160px -21px 107px -1px;
 }
 
 .packages-card--elite-performance-male .packages-card__elite-photo {
-  inset: -160px -21px 107px -1px;
+  inset: -147px -15px 102px -1px;
 }
 
 /* Peak Performance face cards (Figma 5331:6903 male, 5331:7021 female) */

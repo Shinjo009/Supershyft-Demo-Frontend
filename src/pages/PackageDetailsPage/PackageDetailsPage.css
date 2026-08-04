@@ -21,7 +21,8 @@
   width: 100%;
   min-height: 100%;
   box-sizing: border-box;
-  padding: 179px 16px 130px;
+  /* Bottom clears fixed book bar (~82px) with a tight buffer — avoid large empty scroll gap */
+  padding: 179px 16px 88px;
   overflow-y: auto;
 }
 
@@ -826,7 +827,7 @@
 
 .package-details-page__faq-section {
   margin-top: 20px;
-  padding-bottom: 24px;
+  padding-bottom: 4px;
 }
 
 .package-details-page__faq-title {
@@ -886,6 +887,10 @@
   margin: 12px 0;
   height: 1px;
   background: rgba(153, 153, 153, 0.25);
+}
+
+.package-details-page__faq-item:last-child .package-details-page__faq-divider {
+  display: none;
 }
 
 .package-details-page__book-bar {

@@ -1,12 +1,10 @@
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
-import { initGoogleAnalytics } from './analytics/googleAnalytics';
 import { ensureDemoSession } from './demo/demoSession';
 // import reportWebVitals from './reportWebVitals';
 
 ensureDemoSession();
-initGoogleAnalytics();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(<App />);

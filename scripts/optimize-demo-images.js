@@ -10,7 +10,7 @@ const sharp = require('sharp');
 const ROOT = path.join(__dirname, '..', 'src', 'images');
 
 const JOBS = [
-  // Superclub2 tiles (display ~100–220px; 3x ≈ 660 — cap at 720)
+  // Superclub2 photo tiles (display ~100–220px; 3x ≈ 660 — cap at 720)
   { rel: 'Superclub2/Running.svg', max: 720 },
   { rel: 'Superclub2/Yoga2.svg', max: 720 },
   { rel: 'Superclub2/Pilates.svg', max: 720 },
@@ -21,24 +21,34 @@ const JOBS = [
   { rel: 'Superclub2/Yoga.svg', max: 720 },
   { rel: 'Superclub2/Paddle.svg', max: 720 },
   { rel: 'Superclub2/Pickle Ball.svg', max: 720 },
+  { rel: 'Superclub2/Paddle 2.svg', max: 720 },
+  { rel: 'Superclub2/Cycling.svg', max: 720 },
+  { rel: 'Superclub2/Badminton2.svg', max: 720 },
+  { rel: 'Superclub2/Cricket (1).svg', max: 720 },
+  { rel: 'Superclub2/Meditation.svg', max: 720 },
 
-  // Doctors / Expert
-  { rel: 'im2 2.svg', max: 960 },
-  { rel: 'im6 2.svg', max: 960 },
-  { rel: 'Supercare_BG.svg', max: 1200 },
-  { rel: 'doc.svg', max: 720 },
-  { rel: 'nutritionist.svg', max: 720 },
-
-  // Package card photos
-  { rel: 'PackagesPage/oncocare-male-card-bg.png', max: 1100 },
-  { rel: 'PackagesPage/bio-allergy-plus-card-bg.png', max: 1100 },
-  { rel: 'PackagesPage/executive-female-card-bg.png', max: 1100 },
-  { rel: 'PackagesPage/fatigue-card-bg.png', max: 1100 },
-  { rel: 'PackagesPage/supershyft-core-plus-card-bg.png', max: 1100 },
-  { rel: 'PackagesPage/supershyft-core-card-bg.png', max: 1100 },
-  { rel: 'PackagesPage/hair-health-female-card-bg.png', max: 1100 },
-  { rel: 'PackagesPage/executive-male-card-bg.png', max: 1100 },
-  { rel: 'PackagesPage/oncocare-female-card-bg.png', max: 1100 },
+  // Package card photos still on PNG
+  { rel: 'PackagesPage/oncocare-male-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/bio-allergy-plus-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/executive-female-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/fatigue-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/supershyft-core-plus-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/supershyft-core-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/hair-health-female-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/executive-male-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/oncocare-female-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/peak-performance-female-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/peak-performance-male-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/gen-z-female-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/gen-z-male-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/c-suite-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/c-suite-female-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/elite-performance-male-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/elite-performance-female-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/elite-performance-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/menstrual-health-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/hair-health-male-card-bg.png', max: 900 },
+  { rel: 'PackagesPage/sleep-card-bg.png', max: 900 },
 ];
 
 const outPathFor = (rel) => {
@@ -73,7 +83,7 @@ async function convertOne(job) {
     : pipeline;
 
   await resized
-    .webp({ quality: 84, alphaQuality: 90, effort: 6, smartSubsample: true })
+    .webp({ quality: 78, alphaQuality: 85, effort: 6, smartSubsample: true })
     .toFile(output);
 
   const after = fs.statSync(output).size;

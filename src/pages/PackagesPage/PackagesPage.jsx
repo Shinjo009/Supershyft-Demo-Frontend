@@ -42,6 +42,7 @@ import {
   setPackageOnboardingEligible,
 } from '../../utils/packageRecommendationStorage';
 import { mapDiagnosticPackageToCard } from '../../utils/diagnosticPackageCardMapper';
+import { preloadPackageCardImages } from '../../utils/packagesImagePreload';
 import {
   PackageFaceCardMetrics,
   PackageFaceCardPricing,
@@ -374,6 +375,10 @@ const PackagesPage = ({
   const [onboardingResult, setOnboardingResult] = useState(null);
   const contentScrollRef = useRef(null);
   const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  useEffect(() => {
+    void preloadPackageCardImages();
+  }, []);
 
   useEffect(() => {
     if (showPackageOnboarding) {

@@ -1,6 +1,6 @@
 import React from 'react';
-import cSuiteCardBg from '../../images/PackagesPage/c-suite-card-bg.png';
-import cSuiteFemaleCardBg from '../../images/PackagesPage/c-suite-female-card-bg.png';
+import cSuiteCardBg from '../../images/PackagesPage/c-suite-card-bg.webp';
+import cSuiteFemaleCardBg from '../../images/PackagesPage/c-suite-female-card-bg.webp';
 import elitePerformanceGradient from '../../images/PackagesPage/Gradient.svg';
 import { getComplimentaryConsultationContent } from '../../utils/complimentaryConsultation';
 import { buildPackageFaceBadges } from '../../utils/diagnosticPackageCardMapper';

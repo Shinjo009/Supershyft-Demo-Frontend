@@ -131,9 +131,9 @@ const buildTrends = (query) => {
       parameter: bloodParameter,
       unit: 'mg/dL',
       data_points: [
-        { date: '2025-08-01', value: 158, engagement_id: 8001 },
-        { date: '2026-02-01', value: 149, engagement_id: 8501 },
-        { date: '2026-07-20', value: 142, engagement_id: DEMO_IDS.engagementId },
+        { date: '2025-08-01', value: 152, engagement_id: 8001 },
+        { date: '2026-02-01', value: 145, engagement_id: 8501 },
+        { date: '2026-07-20', value: 138, engagement_id: DEMO_IDS.engagementId },
       ],
     });
   }
@@ -142,9 +142,9 @@ const buildTrends = (query) => {
     parameter: disease || 'metabolic_syndrome',
     unit: '',
     data_points: [
-      { date: '2025-08-01', risk_score_scaled: 74, engagement_id: 8001 },
-      { date: '2026-02-01', risk_score_scaled: 70, engagement_id: 8501 },
-      { date: '2026-07-20', risk_score_scaled: 68, engagement_id: DEMO_IDS.engagementId },
+      { date: '2025-08-01', risk_score_scaled: 64, engagement_id: 8001 },
+      { date: '2026-02-01', risk_score_scaled: 60, engagement_id: 8501 },
+      { date: '2026-07-20', risk_score_scaled: 58, engagement_id: DEMO_IDS.engagementId },
     ],
   });
 };
@@ -465,21 +465,6 @@ export const resolveDemoRequest = async ({
   }
 
   /* ------------------------------ Booking -------------------------------- */
-  if (verb === 'GET' && pathOnly === '/geocode/search') {
-    return wrapData([
-      {
-        display_name: 'Baner, Pune, Maharashtra 411045',
-        lat: '18.5590',
-        lon: '73.7868',
-        address: {
-          city: 'Pune',
-          state: 'Maharashtra',
-          postcode: '411045',
-        },
-      },
-    ]);
-  }
-
   if (verb === 'POST' && pathOnly === '/book/check-service-availability') {
     return mapMembersFromPayload(payload, (member) => ({
       user_id: Number(member?.user_id) || DEMO_IDS.userId,
@@ -512,31 +497,6 @@ export const resolveDemoRequest = async ({
     }));
   }
 
-  if (verb === 'POST' && pathOnly === '/book/pay') {
-    return wrapData({
-      razorpay_order_id: 'order_demo_ABC123',
-      amount_paise: 499900,
-      currency: 'INR',
-      key_id: 'rzp_test_demoKey',
-      booking_ids: ['bk_demo_1'],
-      booking_id: 'bk_demo_1',
-      members: Array.isArray(payload?.members) ? payload.members : [],
-    });
-  }
-
-  if (verb === 'POST' && pathOnly === '/book/bio-ai') {
-    return mapMembersFromPayload(payload, (member, index) => ({
-      user_id: Number(member?.user_id) || DEMO_IDS.userId,
-      status: 'success',
-      booking_id: `HLT-DEMO-${998877 + index}`,
-      message: 'Booking confirmed',
-    }));
-  }
-
-  if (verb === 'GET' && pathOnly === '/book/me/drafts') {
-    return wrapData({ drafts: [] });
-  }
-
   if (verb === 'GET' && /^\/engagements\/\d+$/.test(pathOnly)) {
     const engagementId = Number(pathOnly.split('/').pop());
     return wrapData({
@@ -551,27 +511,6 @@ export const resolveDemoRequest = async ({
       success: true,
       package_code: payload?.package_code || 'MY_FITNESS_PRINT',
     });
-  }
-
-  /* --------------------------- Payments (legacy) ------------------------- */
-  if (verb === 'POST' && pathOnly === '/payments/create-order') {
-    return wrapData({
-      razorpay_order_id: 'order_demo_legacy',
-      amount_paise: 499900,
-      currency: 'INR',
-      key_id: 'rzp_test_demoKey',
-    });
-  }
-
-  if (verb === 'POST' && (
-    pathOnly === '/payments/verify'
-    || pathOnly === '/payments/failed'
-  )) {
-    return ok({ success: true });
-  }
-
-  if (verb === 'GET' && /^\/payments\/booking\/.+\/status$/.test(pathOnly)) {
-    return wrapData({ status: 'confirmed' });
   }
 
   console.warn(`[demoApi] Unhandled ${verb} ${pathOnly} — returning empty success`);

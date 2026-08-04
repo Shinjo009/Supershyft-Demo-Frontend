@@ -1,5 +1,5 @@
-import imgPaddle2 from '../../images/Superclub2/Paddle 2.svg';
-import imgCycling from '../../images/Superclub2/Cycling.svg';
+import imgPaddle2 from '../../images/Superclub2/Paddle 2.webp';
+import imgCycling from '../../images/Superclub2/Cycling.webp';
 import imgRunning from '../../images/Superclub2/Running.webp';
 import imgBadminton from '../../images/Superclub2/Badminton.webp';
 import imgYoga from '../../images/Superclub2/Yoga2.webp';
@@ -7,7 +7,7 @@ import imgPilates from '../../images/Superclub2/Pilates.webp';
 import imgGym from '../../images/Superclub2/Gym.webp';
 import imgFootball from '../../images/Superclub2/Football.webp';
 import imgCricket from '../../images/Superclub2/Cricket.webp';
-import imgMeditation from '../../images/Superclub2/Meditation.svg';
+import imgMeditation from '../../images/Superclub2/Meditation.webp';
 import { SPORT_CHIPS } from './superclubEarlyAccessSports';
 
 /** Visual skins cycle like Figma tiles (4558:17391). */

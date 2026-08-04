@@ -20,14 +20,14 @@ const PACKAGE_METRIC_MATCHERS = [
   { test: (slug) => /supershyft core\b|^core$/.test(slug) && !/plus/.test(slug), metrics: STANDARD_METRICS },
   { test: (slug) => /elite performance/.test(slug), metrics: STANDARD_METRICS },
   { test: (slug) => /peak performance/.test(slug), metrics: STANDARD_METRICS },
-  { test: (slug) => /^gen z$|^genz$/.test(slug), metrics: STANDARD_METRICS },
+  { test: (slug) => /gen\s*z|genz/.test(slug), metrics: STANDARD_METRICS },
   { test: (slug) => /^oncocare$|^onco care$/.test(slug), metrics: STANDARD_METRICS },
-  { test: (slug) => /^executive$/.test(slug), metrics: STANDARD_METRICS },
+  { test: (slug) => /executive/.test(slug), metrics: STANDARD_METRICS },
   { test: (slug) => /^c suite$/.test(slug), metrics: STANDARD_METRICS },
   { test: (slug) => /^hair health$/.test(slug), metrics: STANDARD_METRICS },
   { test: (slug) => /^menstrual health$/.test(slug), metrics: STANDARD_METRICS },
-  { test: (slug) => /^sleep$/.test(slug), metrics: STANDARD_METRICS },
-  { test: (slug) => /^fatigue$/.test(slug), metrics: STANDARD_METRICS },
+  { test: (slug) => /sleep/.test(slug), metrics: STANDARD_METRICS },
+  { test: (slug) => /fatigue/.test(slug), metrics: STANDARD_METRICS },
   { test: (slug) => /^bio allergy plus$|^bio allergy$/.test(slug), metrics: STANDARD_METRICS },
 ];
 

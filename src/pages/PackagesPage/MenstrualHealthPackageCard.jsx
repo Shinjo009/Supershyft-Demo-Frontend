@@ -1,5 +1,5 @@
 import React from 'react';
-import menstrualHealthCardBg from '../../images/PackagesPage/menstrual-health-card-bg.png';
+import menstrualHealthCardBg from '../../images/PackagesPage/menstrual-health-card-bg.webp';
 import PackageFaceCard, {
   getPackageTitle,
   getPopularGenderBadges,
