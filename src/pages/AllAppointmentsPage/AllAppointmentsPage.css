@@ -1,6 +1,6 @@
 .all-appointments-page {
   min-height: 100%;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 0 32px;
+  padding: var(--app-page-pad-top) 0 32px;
   box-sizing: border-box;
   overflow-x: hidden;
 }

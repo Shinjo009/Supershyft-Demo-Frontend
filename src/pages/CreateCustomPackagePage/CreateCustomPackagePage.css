@@ -9,7 +9,7 @@
   left: 0;
   right: 0;
   z-index: 68;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 0;
+  padding: var(--app-page-pad-top) 16px 0;
   box-sizing: border-box;
   background: linear-gradient(180deg, rgba(6, 20, 27, 0.46) 0%, rgba(6, 20, 27, 0.3) 70%, rgba(6, 20, 27, 0) 100%);
   backdrop-filter: blur(12px);
@@ -187,12 +187,12 @@
   width: 100%;
   min-height: 100%;
   box-sizing: border-box;
-  padding: calc(152px + env(safe-area-inset-top, 0px)) 16px 236px;
+  padding: calc(140px + var(--app-page-pad-top)) 16px 236px;
   overflow-y: auto;
 }
 
 .create-custom-page--search-open .create-custom-page__content {
-  padding-top: calc(196px + env(safe-area-inset-top, 0px));
+  padding-top: calc(184px + var(--app-page-pad-top));
   transition: padding-top 280ms ease;
 }
 

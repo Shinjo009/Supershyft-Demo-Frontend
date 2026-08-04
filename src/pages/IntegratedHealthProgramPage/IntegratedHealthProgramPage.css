@@ -2,7 +2,7 @@
   width: 100%;
   min-height: 100%;
   box-sizing: border-box;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 240px;
+  padding: var(--app-page-pad-top) 16px 240px;
 }
 
 .ihp-page__header {

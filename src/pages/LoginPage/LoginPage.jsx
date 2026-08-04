@@ -37,7 +37,7 @@ const LoginPage = ({ onSuccess, onSignup }) => {
   };
 
   return (
-    <div className="max-w-md mx-auto min-h-full px-8 pt-[calc(12px+env(safe-area-inset-top,0px))] pb-6 flex flex-col">
+    <div className="max-w-md mx-auto min-h-full px-8 pt-[var(--app-page-pad-top)] pb-6 flex flex-col">
       <Logo size="lg" variant="onDark" />
 
       <div className="mt-[105px]">

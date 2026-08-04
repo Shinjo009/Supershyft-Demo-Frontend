@@ -275,13 +275,12 @@ const FAQ_ITEMS = [
 ];
 
 const WHY_PACKAGE_POINTS = [
-  'Gives you a complete picture of your health in one check.',
-  'Detects lifestyle-related risks early, such as diabetes, cholesterol, and thyroid issues.',
-  'Tracks vital organ health - liver, kidney, heart, and more.',
-  'Helps spot vitamin or mineral deficiencies that affect energy and immunity.',
-  'Supports timely prevention of common conditions like anemia and infections.',
-  'Useful for regular monitoring if you already have a medical condition.',
-  'Guides doctors to suggest the right lifestyle changes or treatment.',
+  'Detecting early risks of diabetes, cholesterol imbalance, and thyroid disorders',
+  'Identifying Vitamin D3 and B12 deficiencies that can impact energy, mood, and immunity',
+  'Monitoring vital organ health including liver and kidneys',
+  'Supporting better lifestyle decisions with clear, actionable insights',
+  'Helping prevent fatigue, weakness, and long-term health issues',
+  'Enabling regular health tracking for ongoing wellness',
 ];
 
 const ABOUT_PACKAGE_COPY = [
@@ -940,7 +939,7 @@ const PackageDetailsPage = ({ onBack, variant = 'default', profileName = 'User',
     }
 
     const parsed = extractReasonPoints(packageDetail?.reasons);
-    return parsed.length > 0 ? parsed : [MISSING_VALUE];
+    return parsed.length > 0 ? parsed : WHY_PACKAGE_POINTS;
   }, [isCustomReview, packageDetail]);
 
   const testsOverlayTitle = useMemo(() => {

@@ -2,18 +2,46 @@
 
 .disease-risk-analysis-page {
   min-height: 100vh;
+  height: var(--app-viewport-height, 100vh);
+  max-height: var(--app-viewport-height, 100vh);
   background: transparent;
   position: relative;
   overflow: hidden;
-  padding: 20px;
+  padding: 20px 20px calc(88px + env(safe-area-inset-bottom, 0px));
   font-family: 'DM Sans', sans-serif;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
 }
 
-/* Background Ellipses */
+/* Stage: fits the original 375?600 composition into the phone without
+   changing ring/orbit proportions (scale both together). */
+.dra-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  z-index: 1;
+}
+
+.dra-stage__canvas {
+  position: relative;
+  width: 375px;
+  height: 600px;
+  flex-shrink: 0;
+  transform: scale(var(--dra-scale, 1));
+  transform-origin: right center;
+  overflow: visible;
+}
+
+/* Background Ellipses ? live inside the canvas so they scale with the orbit */
 .background-ellipses {
   position: absolute;
-  top: 0;
-  right: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
@@ -56,16 +84,17 @@
 /* Header */
 .page-header {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   width: 100%;
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
   gap: 8px;
   padding: 0;
-  padding-top: calc(12px + env(safe-area-inset-top, 0px));
-  margin-bottom: 30px;
+  padding-top: var(--app-page-pad-top);
+  margin-bottom: 12px;
   box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .back-button {
@@ -135,13 +164,14 @@
   padding: 0;
 }
 
-/* Carousel Container */
+/* Carousel Container ? fills the design canvas */
 .carousel-container {
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  max-width: 375px;
-  height: 600px;
-  margin: 0 0 0 auto;
+  max-width: none;
+  height: 100%;
+  margin: 0;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -285,7 +315,7 @@
 
 .disease-risk-analysis-page .health-scan-page__legend {
   position: fixed;
-  bottom: 30px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   left: 20px;
   right: 20px;
   width: auto;
@@ -295,6 +325,7 @@
   gap: 0;
   align-items: center;
   box-sizing: border-box;
+  z-index: 30;
 }
 
 .disease-risk-analysis-page .health-scan-page__legend-item {
@@ -346,17 +377,12 @@
 /* Responsive adjustments */
 @media (max-width: 768px) {
   .disease-risk-analysis-page {
-    padding: 16px;
+    padding: 12px 12px calc(84px + env(safe-area-inset-bottom, 0px));
   }
 
   .disease-risk-analysis-page .health-scan-page__legend {
-    left: 16px;
-    right: 16px;
-  }
-
-  .carousel-container {
-    width: 100%;
-    max-width: 375px;
+    left: 12px;
+    right: 12px;
   }
 }
 

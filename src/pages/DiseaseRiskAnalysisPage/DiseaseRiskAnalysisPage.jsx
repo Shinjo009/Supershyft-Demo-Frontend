@@ -181,23 +181,48 @@ const DiseaseRiskAnalysisPage = ({ onBack, onDiseaseSelect }) => {
   // Drag state
   const dragStartRef = useRef({ x: 0, y: 0 });
   const containerRef = useRef(null);
+  const stageRef = useRef(null);
   const scoreCenterRef = useRef(null);
   const e1Ref = useRef(null);
   const e3Ref = useRef(null);
+  const stageScaleRef = useRef(1);
   const [scoreAnchor, setScoreAnchor] = useState(null);
   const [diseasesData, setDiseasesData] = useState([]);
   const [metabolicScore, setMetabolicScore] = useState(null);
 
   const hasUsableSize = (rect) => Boolean(rect && rect.width > 1 && rect.height > 1);
 
+  const getStageScale = () => {
+    const raw = stageScaleRef.current;
+    return raw > 0.01 ? raw : 1;
+  };
+
+  /** Convert a viewport-space delta (from getBoundingClientRect) into canvas layout px. */
+  const toLayoutPx = (viewportPx) => viewportPx / getStageScale();
+
+  const updateStageScale = () => {
+    const stage = stageRef.current;
+    if (!stage) {
+      stageScaleRef.current = 1;
+      return 1;
+    }
+    const availW = stage.clientWidth || 375;
+    const availH = stage.clientHeight || 600;
+    // Design canvas is 375×600; fit inside the stage without cropping.
+    const scale = Math.min(1, availW / 375, availH / 600);
+    stageScaleRef.current = scale;
+    stage.style.setProperty('--dra-scale', String(scale));
+    return scale;
+  };
+
   const updateOrbitGeometry = () => {
     const containerRect = containerRef.current?.getBoundingClientRect();
     const scoreRect = scoreCenterRef.current?.getBoundingClientRect();
     const e3Rect = e3Ref.current?.getBoundingClientRect();
 
-    const containerWidth = containerRect?.width || 375;
-    const containerHeight = containerRect?.height || 600;
-    // Cold open can report 0×0 before layout; never scale radii from that.
+    // Layout size of the canvas is always the design size (transform is visual-only).
+    const containerWidth = 375;
+    const containerHeight = 600;
     if (!hasUsableSize(containerRect)) {
       orbitGeometryRef.current = {
         ...orbitGeometryRef.current,
@@ -206,24 +231,25 @@ const DiseaseRiskAnalysisPage = ({ onBack, onDiseaseSelect }) => {
       return;
     }
 
-    const scaleX = containerWidth / 375;
-    const scaleY = containerHeight / 600;
+    const scaleX = 1;
+    const scaleY = 1;
     const scoreReady = hasUsableSize(scoreRect);
     const e3Ready = hasUsableSize(e3Rect);
 
     const centerX = scoreReady
-      ? (scoreRect.left - containerRect.left + (scoreRect.width / 2))
+      ? toLayoutPx(scoreRect.left - containerRect.left + (scoreRect.width / 2))
       : e3Ready
-        ? (e3Rect.left - containerRect.left + (e3Rect.width / 2))
+        ? toLayoutPx(e3Rect.left - containerRect.left + (e3Rect.width / 2))
         : containerWidth / 2 + (160 * scaleX);
     const centerY = scoreReady
-      ? (scoreRect.top - containerRect.top + (scoreRect.height / 2))
+      ? toLayoutPx(scoreRect.top - containerRect.top + (scoreRect.height / 2))
       : e3Ready
-        ? (e3Rect.top - containerRect.top + (e3Rect.height / 2))
+        ? toLayoutPx(e3Rect.top - containerRect.top + (e3Rect.height / 2))
         : containerHeight / 2 - (29 * scaleY);
 
-    const e3ScaleX = e3Ready ? e3Rect.width / 400 : scaleX;
-    const e3ScaleY = e3Ready ? e3Rect.height / 480 : scaleY;
+    // e3 design reference is 400×480; convert measured (scaled) size back to layout.
+    const e3ScaleX = e3Ready ? toLayoutPx(e3Rect.width) / 400 : scaleX;
+    const e3ScaleY = e3Ready ? toLayoutPx(e3Rect.height) / 480 : scaleY;
 
     const radii = {
       top: 250 * e3ScaleY,
@@ -488,12 +514,14 @@ const DiseaseRiskAnalysisPage = ({ onBack, onDiseaseSelect }) => {
 
   useEffect(() => {
     const refreshLayout = () => {
+      updateStageScale();
+
       const e1Rect = e1Ref.current?.getBoundingClientRect();
       const containerRect = containerRef.current?.getBoundingClientRect();
 
       if (e1Rect && containerRect && e1Rect.width > 1 && e1Rect.height > 1) {
-        const nextX = e1Rect.left - containerRect.left + (e1Rect.width / 2) + 30;
-        const nextY = e1Rect.top - containerRect.top + (e1Rect.height / 2);
+        const nextX = toLayoutPx(e1Rect.left - containerRect.left + (e1Rect.width / 2)) + 30;
+        const nextY = toLayoutPx(e1Rect.top - containerRect.top + (e1Rect.height / 2));
 
         setScoreAnchor((prev) => {
           if (prev && Math.abs(prev.x - nextX) < 0.5 && Math.abs(prev.y - nextY) < 0.5) {
@@ -508,6 +536,10 @@ const DiseaseRiskAnalysisPage = ({ onBack, onDiseaseSelect }) => {
     };
 
     refreshLayout();
+    // Second pass after fonts/images settle (common on real mobile browsers).
+    const raf = window.requestAnimationFrame(() => {
+      refreshLayout();
+    });
 
     const e1Element = e1Ref.current;
     const e3Element = e3Ref.current;
@@ -521,15 +553,19 @@ const DiseaseRiskAnalysisPage = ({ onBack, onDiseaseSelect }) => {
     let resizeObserver;
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(refreshLayout);
+      if (stageRef.current) resizeObserver.observe(stageRef.current);
       if (containerRef.current) resizeObserver.observe(containerRef.current);
       if (e1Element) resizeObserver.observe(e1Element);
       if (e3Element) resizeObserver.observe(e3Element);
     }
 
     window.addEventListener('resize', refreshLayout);
+    window.visualViewport?.addEventListener('resize', refreshLayout);
 
     return () => {
+      window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', refreshLayout);
+      window.visualViewport?.removeEventListener('resize', refreshLayout);
       if (e1Element) {
         e1Element.removeEventListener('load', refreshLayout);
       }
@@ -582,15 +618,6 @@ const DiseaseRiskAnalysisPage = ({ onBack, onDiseaseSelect }) => {
 
   return (
     <div className="disease-risk-analysis-page">
-      {/* Background Ellipses */}
-      <div className="background-ellipses">
-        <img ref={e1Ref} src={E1} alt="" className="ellipse e1" />
-        <img src={E2} alt="" className="ellipse e2" />
-        <img ref={e3Ref} src={E3} alt="" className="ellipse e3" />
-        <img src={E4} alt="" className="ellipse e4" />
-        <img src={E5} alt="" className="ellipse e5" />
-      </div>
-
       {/* Header */}
       <div className="page-header">
         {onBack && (
@@ -607,29 +634,39 @@ const DiseaseRiskAnalysisPage = ({ onBack, onDiseaseSelect }) => {
         <div className="header-spacer"></div>
       </div>
 
-      {/* Circular Carousel Container */}
-      <div
-        ref={containerRef}
-        className="carousel-container"
-        onMouseDown={handlePointerDown}
-        onTouchStart={handlePointerDown}
-      >
-        {/* Center Metabolic Score */}
-        <div
-          ref={scoreCenterRef}
-          className="metabolic-score-center"
-          style={scoreAnchor ? { left: `${scoreAnchor.x}px`, top: `${scoreAnchor.y}px` } : undefined}
-        >
-          <div className="metabolic-score-value">
-            <span className="score-number" style={{ color: getRiskColor(metabolicScore ?? 0) }}>
-              {metabolicScore ?? '--'}
-            </span>
+      {/* Rings + orbit share one canvas so mobile scale never desyncs them */}
+      <div className="dra-stage" ref={stageRef}>
+        <div className="dra-stage__canvas">
+          <div className="background-ellipses">
+            <img ref={e1Ref} src={E1} alt="" className="ellipse e1" />
+            <img src={E2} alt="" className="ellipse e2" />
+            <img ref={e3Ref} src={E3} alt="" className="ellipse e3" />
+            <img src={E4} alt="" className="ellipse e4" />
+            <img src={E5} alt="" className="ellipse e5" />
           </div>
-          <div className="score-max-large">/100</div>
-        </div>
 
-        {/* Disease Icons */}
-        {renderDiseaseIcons()}
+          <div
+            ref={containerRef}
+            className="carousel-container"
+            onMouseDown={handlePointerDown}
+            onTouchStart={handlePointerDown}
+          >
+            <div
+              ref={scoreCenterRef}
+              className="metabolic-score-center"
+              style={scoreAnchor ? { left: `${scoreAnchor.x}px`, top: `${scoreAnchor.y}px` } : undefined}
+            >
+              <div className="metabolic-score-value">
+                <span className="score-number" style={{ color: getRiskColor(metabolicScore ?? 0) }}>
+                  {metabolicScore ?? '--'}
+                </span>
+              </div>
+              <div className="score-max-large">/100</div>
+            </div>
+
+            {renderDiseaseIcons()}
+          </div>
+        </div>
       </div>
 
       {/* Risk Legend */}

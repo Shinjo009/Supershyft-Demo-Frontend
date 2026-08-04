@@ -34,7 +34,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-top: var(--app-page-pad-top);
   padding-bottom: 0;
   box-sizing: border-box;
   overflow: visible;
@@ -1086,7 +1086,7 @@
 /* Responsive adjustments */
 @media (max-width: 480px) {
   .health-scan-page__content {
-    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    padding-top: var(--app-page-pad-top);
   }
 
   .health-scan-page__header {

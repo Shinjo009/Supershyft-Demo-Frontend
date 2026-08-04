@@ -1,6 +1,6 @@
 .header {
   position: relative;
-  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-top: var(--app-page-pad-top);
   padding-left: 16px;
   padding-right: 16px;
   padding-bottom: 12px;

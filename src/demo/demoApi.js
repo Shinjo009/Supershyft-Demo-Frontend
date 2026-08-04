@@ -4,6 +4,7 @@ import {
   DEMO_TOKENS,
   createInitialDemoState,
 } from './demoData';
+import { buildPackageTestsPayload } from './packageTestsCatalog';
 
 let state = createInitialDemoState();
 
@@ -58,43 +59,8 @@ const findPackage = (packageId) => {
   return state.packages.find((row) => Number(row.diagnostic_package_id) === id) || null;
 };
 
-const defaultPackageTests = () => ({
-  samples_required: 'both',
-  groups: [
-    {
-      group_id: 1,
-      group_name: 'Liver Profile',
-      display_order: 1,
-      icon_key: 'liver',
-      tests: [
-        { test_name: 'Albumin', diagnostic_test_id: DEMO_IDS.diagnosticTestIdAlbumin },
-        { test_name: 'ALT (SGPT)' },
-        { test_name: 'AST (SGOT)' },
-      ],
-    },
-    {
-      group_id: 2,
-      group_name: 'Lipid Profile',
-      display_order: 2,
-      icon_key: 'heart',
-      tests: [
-        { test_name: 'LDL Cholesterol' },
-        { test_name: 'HDL Cholesterol' },
-        { test_name: 'Triglycerides' },
-      ],
-    },
-    {
-      group_id: 3,
-      group_name: 'Thyroid Profile',
-      display_order: 3,
-      icon_key: 'thyroid',
-      tests: [
-        { test_name: 'TSH' },
-        { test_name: 'Free T4' },
-      ],
-    },
-  ],
-});
+const defaultPackageTests = () =>
+  buildPackageTestsPayload({ targetCount: 94, gender: 'both', chip: 'for_you', name: '' });
 
 const buildDiseaseDetail = (diseaseCode) => {
   const code = String(diseaseCode || '').trim().toLowerCase();
@@ -122,30 +88,180 @@ const buildDiseaseDetail = (diseaseCode) => {
   });
 };
 
+const hashSeed = (value) => {
+  const text = String(value || '');
+  let hash = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = ((hash << 5) - hash) + text.charCodeAt(index);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+};
+
+const roundTrendValue = (value) => {
+  const abs = Math.abs(value);
+  if (abs >= 100) return Math.round(value);
+  if (abs >= 10) return Math.round(value * 10) / 10;
+  return Math.round(value * 100) / 100;
+};
+
+const parseReferenceRange = (raw) => {
+  const match = String(raw || '').match(/(-?\d+(?:\.\d+)?)\s*[-–to]+\s*(-?\d+(?:\.\d+)?)/i);
+  if (!match) {
+    return { low: null, high: null };
+  }
+  return {
+    low: Number(match[1]),
+    high: Number(match[2]),
+  };
+};
+
+/** Distinct multi-point shapes (fractions of range span) so charts are not flat. */
+const TREND_SHAPES = [
+  [-0.85, 0.35, 0],
+  [0.95, -0.25, 0],
+  [-0.45, 0.7, 0],
+  [0.55, -0.8, 0],
+  [-0.7, -0.15, 0],
+  [0.25, 0.85, 0],
+  [0.8, 0.15, 0],
+  [-0.3, -0.75, 0],
+  [0.6, -0.4, 0],
+  [-0.95, 0.1, 0],
+  [0.4, 0.55, 0],
+  [-0.2, 0.9, 0],
+];
+
+const TREND_DATES = ['2025-08-01', '2026-02-01', '2026-07-20'];
+
+const findBloodParameterTest = (parameterKey) => {
+  const needle = String(parameterKey || '').trim().toLowerCase();
+  if (!needle) {
+    return null;
+  }
+
+  for (const group of state.bloodParameters || []) {
+    for (const test of group.tests || []) {
+      const key = String(test?.parameter_key || '').trim().toLowerCase();
+      const nameKey = String(test?.test_name || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '');
+      if (key === needle || nameKey === needle) {
+        return test;
+      }
+    }
+  }
+  return null;
+};
+
+const resolveBloodTrendContext = (parameterKey) => {
+  const test = findBloodParameterTest(parameterKey);
+  if (test) {
+    let low = Number(test.lower_range);
+    let high = Number(test.higher_range);
+    if (!Number.isFinite(low) || !Number.isFinite(high)) {
+      const parsed = parseReferenceRange(test.reference_range);
+      low = parsed.low;
+      high = parsed.high;
+    }
+
+    const latest = Number(test.value);
+    if (Number.isFinite(latest) && Number.isFinite(low) && Number.isFinite(high) && high !== low) {
+      return {
+        latest,
+        low,
+        high,
+        unit: String(test.unit || '').trim(),
+        parameter: String(test.parameter_key || parameterKey).trim(),
+      };
+    }
+  }
+
+  const seed = hashSeed(parameterKey);
+  const center = 40 + (seed % 120);
+  const half = 8 + (seed % 20);
+  return {
+    latest: center + ((seed % 7) - 3),
+    low: center - half,
+    high: center + half,
+    unit: 'mg/dL',
+    parameter: String(parameterKey || 'blood_parameter').trim(),
+  };
+};
+
+const buildVariedSeries = (latest, low, high, seed) => {
+  const span = Math.max(Math.abs(high - low), Math.abs(latest) * 0.12, 0.5);
+  const shape = TREND_SHAPES[seed % TREND_SHAPES.length];
+  const flip = seed % 2 === 0 ? 1 : -1;
+
+  const values = shape.map((fraction, index) => {
+    if (index === shape.length - 1) {
+      return roundTrendValue(latest);
+    }
+    const wobble = ((seed >> (index + 2)) % 5) * 0.04 * span;
+    return roundTrendValue(latest + (flip * fraction * span) + (index % 2 === 0 ? wobble : -wobble));
+  });
+
+  // Guarantee visible movement even if rounding collapsed values.
+  for (let index = 0; index < values.length - 1; index += 1) {
+    if (values[index] === values[index + 1]) {
+      values[index] = roundTrendValue(values[index] + (index % 2 === 0 ? -1 : 1) * span * 0.2);
+    }
+  }
+
+  return values;
+};
+
 const buildTrends = (query) => {
   const bloodParameter = String(query.blood_parameter || '').trim();
   const disease = String(query.diseases || query.disease || '').trim();
 
   if (bloodParameter) {
+    const ctx = resolveBloodTrendContext(bloodParameter);
+    const seed = hashSeed(bloodParameter);
+    const values = buildVariedSeries(ctx.latest, ctx.low, ctx.high, seed);
+
     return wrapData({
-      parameter: bloodParameter,
-      unit: 'mg/dL',
-      data_points: [
-        { date: '2025-08-01', value: 152, engagement_id: 8001 },
-        { date: '2026-02-01', value: 145, engagement_id: 8501 },
-        { date: '2026-07-20', value: 138, engagement_id: DEMO_IDS.engagementId },
-      ],
+      parameter: ctx.parameter || bloodParameter,
+      unit: ctx.unit,
+      data_points: TREND_DATES.map((date, index) => ({
+        date,
+        value: values[index],
+        engagement_id: 8001 + index * 500,
+      })),
     });
   }
 
+  const diseaseKey = disease || 'metabolic_syndrome';
+  const diseaseSeed = hashSeed(diseaseKey);
+  const diseaseRow = (state.riskAnalysis?.diseases || []).find(
+    (row) => String(row?.code || '').toLowerCase() === diseaseKey.toLowerCase(),
+  );
+  const detail = state.diseaseDetails?.[diseaseKey]
+    || state.diseaseDetails?.[diseaseKey.toLowerCase()];
+  const latestRisk = Number(
+    detail?.risk_score_scaled
+    ?? diseaseRow?.risk_score_scaled
+    ?? (40 + (diseaseSeed % 40)),
+  );
+
+  const riskValues = buildVariedSeries(
+    latestRisk,
+    Math.max(0, latestRisk - 25),
+    Math.min(100, latestRisk + 25),
+    diseaseSeed,
+  ).map((value) => Math.max(5, Math.min(95, Math.round(value))));
+
   return wrapData({
-    parameter: disease || 'metabolic_syndrome',
+    parameter: diseaseKey,
     unit: '',
-    data_points: [
-      { date: '2025-08-01', risk_score_scaled: 64, engagement_id: 8001 },
-      { date: '2026-02-01', risk_score_scaled: 60, engagement_id: 8501 },
-      { date: '2026-07-20', risk_score_scaled: 58, engagement_id: DEMO_IDS.engagementId },
-    ],
+    data_points: TREND_DATES.map((date, index) => ({
+      date,
+      risk_score_scaled: riskValues[index],
+      engagement_id: 8001 + index * 500,
+    })),
   });
 };
 

@@ -3,6 +3,8 @@
  * Shapes match what the UI reads from production API responses.
  */
 
+import { buildPackageTestsById } from './packageTestsCatalog';
+
 export const DEMO_IDS = Object.freeze({
   userId: 1001,
   spouseUserId: 1002,
@@ -24,6 +26,15 @@ export const DEMO_PDF_URLS = Object.freeze({
   blood: 'https://api.supershyft.com/media/blood-parameters/7c3f88a577674babb574b26088514ad4.pdf',
 });
 
+const DEFAULT_WHY_PACKAGE_POINTS = [
+  'Detecting early risks of diabetes, cholesterol imbalance, and thyroid disorders',
+  'Identifying Vitamin D3 and B12 deficiencies that can impact energy, mood, and immunity',
+  'Monitoring vital organ health including liver and kidneys',
+  'Supporting better lifestyle decisions with clear, actionable insights',
+  'Helping prevent fatigue, weakness, and long-term health issues',
+  'Enabling regular health tracking for ongoing wellness',
+];
+
 const packageBase = ({
   id,
   name,
@@ -40,6 +51,7 @@ const packageBase = ({
   complementaryDoctor = false,
   aboutText =
     'A comprehensive metabolic and performance panel.\nDesigned for early risk detection and actionable insights.',
+  whyPoints = DEFAULT_WHY_PACKAGE_POINTS,
 }) => ({
   diagnostic_package_id: id,
   package_name: name,
@@ -60,19 +72,18 @@ const packageBase = ({
   ],
   fasting_hours: '10-12 hours',
   about_text: aboutText,
-  reasons: [
-    {
-      reason_text:
-        'Detect risks years before symptoms develop.\nTrack organ and metabolic patterns over time.',
-    },
-  ],
+  reasons: (Array.isArray(whyPoints) ? whyPoints : DEFAULT_WHY_PACKAGE_POINTS)
+    .map((point) => String(point || '').trim())
+    .filter(Boolean)
+    .map((reason_text) => ({ reason_text })),
   bookings_count: 12000 + id,
   samples_required: samples,
   complementary_nutritionist: complementaryNutritionist,
   complementary_doctor: complementaryDoctor,
 });
 
-export const createInitialDemoState = () => ({
+export const createInitialDemoState = () => {
+  const state = {
   currentUserId: DEMO_IDS.userId,
   profileByUserId: {
     [DEMO_IDS.userId]: {
@@ -566,6 +577,8 @@ export const createInitialDemoState = () => ({
       gender: 'female',
       chip: 'performance',
       popular: true,
+      aboutText:
+        'This Elite Performance Female package is designed to give a complete picture of women’s performance health, combining a full hemogram, lipid and thyroid panels, iron studies, and key vitamins like Vitamin D and B12 with female hormone markers.\nIt helps uncover early signs of fatigue, hormonal imbalance, iron deficiency, and metabolic stress—supporting stronger energy, recovery, and everyday vitality.',
     }),
     packageBase({
       id: 303,
@@ -576,6 +589,8 @@ export const createInitialDemoState = () => ({
       tests: 72,
       gender: 'male',
       chip: 'performance',
+      aboutText:
+        'This Peak Performance Male package is designed for active men who want clarity on fitness readiness, combining essential blood work with testosterone markers, lipid profile, liver and kidney panels, plus Vitamin D and B12.\nIt helps uncover early signs of low energy, hormonal dips, inflammation, and metabolic slowdown—supporting better training capacity, stamina, and recovery.',
     }),
     packageBase({
       id: 304,
@@ -586,6 +601,8 @@ export const createInitialDemoState = () => ({
       tests: 78,
       gender: 'female',
       chip: 'performance',
+      aboutText:
+        'This Peak Performance Female package is designed for women who want a clear view of energy and recovery, combining hemogram, thyroid, iron studies, vitamins, and core metabolic markers with female hormone insights.\nIt helps uncover early signs of fatigue, iron deficiency, thyroid imbalance, and hormonal shifts—supporting steadier energy, endurance, and overall vitality.',
     }),
     packageBase({
       id: 305,
@@ -596,6 +613,8 @@ export const createInitialDemoState = () => ({
       tests: 98,
       gender: 'male',
       chip: 'for_you',
+      aboutText:
+        'This C-Suite Male package is designed for high-pressure lifestyles, combining an extensive blood panel with cardiac markers, lipid profile, diabetes screening, liver and kidney function, hormones, and inflammation checks like HS-CRP and ESR.\nIt helps uncover early signs of cardiometabolic risk, stress-related imbalance, and silent nutrient gaps—supporting sharper focus, sustained energy, and long-term healthspan.',
     }),
     packageBase({
       id: 306,
@@ -606,6 +625,8 @@ export const createInitialDemoState = () => ({
       tests: 104,
       gender: 'female',
       chip: 'for_you',
+      aboutText:
+        'This C-Suite Female package is designed for demanding schedules, combining a comprehensive blood panel with cardiac and lipid markers, diabetes screening, thyroid and iron studies, vitamins, and female hormone profiling.\nIt helps uncover early signs of cardiometabolic risk, hormonal imbalance, inflammation, and burnout-linked fatigue—supporting clearer energy, resilience, and long-term wellbeing.',
     }),
     packageBase({
       id: 307,
@@ -616,6 +637,8 @@ export const createInitialDemoState = () => ({
       tests: 54,
       gender: 'both',
       chip: 'metabolic',
+      aboutText:
+        'This Supershyft Core package is designed as a strong foundational health check, combining liver and kidney function, lipid profile, thyroid markers, complete hemogram, and diabetes screening essentials.\nIt helps uncover early signs of metabolic imbalance, nutrient stress, and silent organ strain—supporting smarter everyday health decisions and preventive care.',
     }),
     packageBase({
       id: 308,
@@ -626,6 +649,8 @@ export const createInitialDemoState = () => ({
       tests: 68,
       gender: 'both',
       chip: 'metabolic',
+      aboutText:
+        'This Supershyft Core Plus package builds on the essentials with a deeper metabolic view, combining liver, kidney, lipid, thyroid, and hemogram panels with vitamins, iron studies, and inflammation markers.\nIt helps uncover early signs of metabolic slowdown, nutrient deficiency, and rising cardiometabolic risk—supporting better energy, weight management, and long-term metabolic health.',
     }),
     packageBase({
       id: 309,
@@ -636,6 +661,8 @@ export const createInitialDemoState = () => ({
       tests: 42,
       gender: 'both',
       chip: 'for_you',
+      aboutText:
+        'This Sleep Recovery package is designed to understand what may be disrupting rest, combining magnesium and zinc with thyroid markers, vitamins, inflammation checks, and a focused blood panel.\nIt helps uncover early signs of mineral gaps, hormonal imbalance, and inflammatory stress that affect sleep quality—supporting deeper rest, morning freshness, and better recovery.',
     }),
     packageBase({
       id: 310,
@@ -646,6 +673,8 @@ export const createInitialDemoState = () => ({
       tests: 48,
       gender: 'both',
       chip: 'for_you',
+      aboutText:
+        'This Fatigue Reset package is designed for persistent low energy, combining Vitamin B12 and Vitamin D, iron studies, thyroid profile, inflammatory markers, and a complete hemogram.\nIt helps uncover early signs of deficiency, thyroid imbalance, anemia risk, and silent inflammation—supporting steadier energy, sharper focus, and a faster return to feeling like yourself.',
     }),
     packageBase({
       id: 311,
@@ -656,6 +685,8 @@ export const createInitialDemoState = () => ({
       tests: 36,
       gender: 'both',
       chip: 'for_you',
+      aboutText:
+        'This GenZ Essentials package is designed as a smart starter health check for younger adults, combining key vitamins, thyroid markers, iron studies, hemogram essentials, and core metabolic screens.\nIt helps uncover early signs of nutrient gaps, low energy, and lifestyle-linked imbalance—supporting better focus, stamina, and long-term preventive habits.',
     }),
     packageBase({
       id: 312,
@@ -666,6 +697,8 @@ export const createInitialDemoState = () => ({
       tests: 58,
       gender: 'both',
       chip: 'for_you',
+      aboutText:
+        'This Bio Allergy Plus package is designed for recurring sensitivity and immune stress, combining inflammatory markers like HS-CRP and ESR with a complete hemogram, vitamins, iron studies, and liver–kidney panels.\nIt helps uncover early signs of immune activation, nutrient gaps, and underlying inflammation—supporting clearer comfort, better recovery, and more informed allergy-related care.',
     }),
     packageBase({
       id: 313,
@@ -676,6 +709,8 @@ export const createInitialDemoState = () => ({
       tests: 110,
       gender: 'both',
       chip: 'for_you',
+      aboutText:
+        'This Onco Care package is designed for a deeper preventive health view, combining an extensive hemogram, liver and kidney function, inflammatory markers, lipid profile, vitamins, and broader organ-health screens.\nIt helps uncover early warning patterns linked to inflammation, organ stress, and metabolic risk—supporting proactive monitoring, earlier conversations with clinicians, and peace of mind.',
     }),
     packageBase({
       id: 314,
@@ -686,6 +721,8 @@ export const createInitialDemoState = () => ({
       tests: 40,
       gender: 'both',
       chip: 'for_you',
+      aboutText:
+        'This Hair Health package is designed to look beneath surface hair concerns, combining iron studies, Vitamin D and B12, thyroid markers, hormone-related checks, and inflammatory screens.\nIt helps uncover early signs of nutrient deficiency, thyroid imbalance, and hormonal shifts that can affect hair quality—supporting stronger strands, healthier scalp balance, and more confident recovery.',
     }),
     packageBase({
       id: 315,
@@ -696,6 +733,8 @@ export const createInitialDemoState = () => ({
       tests: 52,
       gender: 'female',
       chip: 'women',
+      aboutText:
+        'This Menstrual Health package is designed for cycle-related clarity, combining female hormone markers like FSH, LH, estradiol, and prolactin with iron studies, thyroid profile, vitamins, and a complete hemogram.\nIt helps uncover early signs of hormonal imbalance, iron deficiency, thyroid issues, and inflammation that can disrupt cycles—supporting steadier energy, comfort, and reproductive wellbeing.',
     }),
     packageBase({
       id: 316,
@@ -706,6 +745,8 @@ export const createInitialDemoState = () => ({
       tests: 88,
       gender: 'male',
       chip: 'for_you',
+      aboutText:
+        'This Executive Health Male package is designed for busy professionals, combining lipid and cardiac markers, diabetes screening, liver and kidney panels, testosterone checks, vitamins, and inflammation markers.\nIt helps uncover early signs of cardiometabolic risk, hormonal imbalance, and stress-linked fatigue—supporting sustained performance, sharper energy, and long-term health protection.',
     }),
   ],
   packageFilterChips: [
@@ -1008,4 +1049,7 @@ export const createInitialDemoState = () => ({
     },
   },
   nextSubProfileId: 1100,
-});
+  };
+  state.packageTestsById = buildPackageTestsById(state.packages);
+  return state;
+};

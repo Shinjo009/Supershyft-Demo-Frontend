@@ -2,7 +2,7 @@
   height: 100vh;
   width: 100%;
   box-sizing: border-box;
-  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-top: var(--app-page-pad-top);
   display: flex;
   flex-direction: column;
   overscroll-behavior: none;
