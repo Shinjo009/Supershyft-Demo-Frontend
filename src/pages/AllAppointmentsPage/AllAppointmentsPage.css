@@ -1,6 +1,6 @@
 .all-appointments-page {
   min-height: 100%;
-  padding: 20px 0 32px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 0 32px;
   box-sizing: border-box;
   overflow-x: hidden;
 }
@@ -14,7 +14,7 @@
   box-sizing: border-box;
   height: 56px;
   position: relative;
-  top: 20px;
+  top: 0;
 }
 
 .all-appointments-page__header-left {

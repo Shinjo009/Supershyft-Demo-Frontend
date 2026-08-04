@@ -47,7 +47,7 @@ const SplashScreen2 = ({ onComplete: _onComplete, onLogin, onSignup }) => {
 
   return (
     <div
-      className="splash-screen-2 max-w-md mx-auto h-full min-h-full pt-[86px] pb-6 flex flex-col overflow-hidden"
+      className="splash-screen-2 max-w-md mx-auto h-full min-h-full pt-[calc(12px+env(safe-area-inset-top,0px))] pb-6 flex flex-col overflow-hidden"
       style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
     >
       <div className="splash-screen-2__hero">

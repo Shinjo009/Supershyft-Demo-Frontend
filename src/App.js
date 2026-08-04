@@ -46,6 +46,7 @@ import {
   prefetchRouteChunk,
   prefetchSecondaryAppRouteChunks,
   prefetchLikelyNextRoutes,
+  warmSuperclubSection,
 } from './utils/routePrefetch';
 import {
   installPwaHomeBackGuard,
@@ -343,10 +344,12 @@ function App() {
   }, []);
 
   const navigateToSuperClubFlow = useCallback(() => {
+    void warmSuperclubSection();
     applyLockedLanding('super-club', 'superclub-nav');
   }, [applyLockedLanding]);
 
   const navigateToEarlyAccessFlow = useCallback(() => {
+    void warmSuperclubSection();
     const { locked, payload } = readSuperclubPlaylistLock();
     if (locked && payload) {
       setSuperclubPlaylistPayload(payload);
@@ -1169,6 +1172,7 @@ function App() {
 
     outerHandle = requestIdle(() => {
       prefetchNavbarRoutes();
+      void warmSuperclubSection();
       innerHandle = requestIdle(() => {
         prefetchSecondaryAppRouteChunks();
       });

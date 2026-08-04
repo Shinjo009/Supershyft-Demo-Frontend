@@ -19,7 +19,7 @@ const HealthInsightsPage = ({ onGetStarted, userName = 'User' }) => {
       <div className="health-insights-bg" />
 
       {/* Header: Logo */}
-      <div className="max-w-md mx-auto space-y-8 px-8 pt-[75px] pb-8 relative z-10">
+      <div className="max-w-md mx-auto space-y-8 px-8 pt-[calc(12px+env(safe-area-inset-top,0px))] pb-8 relative z-10">
         <Logo size="lg" variant="onDark" />
       </div>
 

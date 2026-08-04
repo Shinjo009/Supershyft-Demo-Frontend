@@ -54,7 +54,7 @@ const SplashScreen3 = ({ onComplete: _onComplete, onLogin, onSignup, showInstall
 
   return (
     <div
-      className={`splash-screen-2 max-w-md mx-auto h-full min-h-full pt-[86px] pb-6 flex flex-col overflow-x-hidden overflow-y-hidden ${phaseClass}`}
+      className={`splash-screen-2 max-w-md mx-auto h-full min-h-full pt-[calc(12px+env(safe-area-inset-top,0px))] pb-6 flex flex-col overflow-x-hidden overflow-y-hidden ${phaseClass}`}
       style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
     >
       <div className="splash-screen-2__logo-wrap" aria-hidden={!showInstallBannerLogo}>

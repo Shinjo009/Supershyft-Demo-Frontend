@@ -5,7 +5,7 @@
   background: transparent;
   position: relative;
   overflow: hidden;
-  padding: 16px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 16px;
   font-family: 'DM Sans', sans-serif;
 }
 
@@ -26,7 +26,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  padding-top: 40px;
+  padding-top: 0;
   box-sizing: border-box;
 }
 

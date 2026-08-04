@@ -9,7 +9,7 @@
   left: 0;
   right: 0;
   z-index: 68;
-  padding: 39px 16px 0;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 0;
   box-sizing: border-box;
   background: linear-gradient(180deg, rgba(6, 20, 27, 0.46) 0%, rgba(6, 20, 27, 0.3) 70%, rgba(6, 20, 27, 0) 100%);
   backdrop-filter: blur(12px);
@@ -22,7 +22,7 @@
   min-height: 100%;
   box-sizing: border-box;
   /* Bottom clears fixed book bar (~82px) with a tight buffer — avoid large empty scroll gap */
-  padding: 179px 16px 88px;
+  padding: calc(152px + env(safe-area-inset-top, 0px)) 16px 88px;
   overflow-y: auto;
 }
 

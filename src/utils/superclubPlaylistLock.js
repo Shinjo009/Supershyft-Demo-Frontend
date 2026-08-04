@@ -2,10 +2,10 @@ const LOCK_KEY = 'ss_superclub_playlist_flow_done';
 const PAYLOAD_KEY = 'ss_superclub_playlist_payload';
 
 /**
- * Temporary: allow Super Club landing → MCQ → confirm navigation without skipping to confirm.
+ * Demo: keep Super Club landing → MCQ → confirm navigable every visit.
  * Set to `false` before release to restore post-MCQ lock behavior.
  */
-export const SUPERCLUB_PLAYLIST_FLOW_DEV_UNLOCK = false;
+export const SUPERCLUB_PLAYLIST_FLOW_DEV_UNLOCK = true;
 
 /**
  * Temporary: mount Super Club v1 routes (swipe, playlist, results) for QA.

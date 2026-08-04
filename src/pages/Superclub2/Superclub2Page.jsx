@@ -14,6 +14,7 @@ import imgFootball from '../../images/Superclub2/Football.webp';
 import imgCricket from '../../images/Superclub2/Cricket (1).webp';
 import imgMeditation from '../../images/Superclub2/Meditation.webp';
 import { preloadSuperclub2TileImages } from '../../utils/superclub2ImagePreload';
+import { warmSuperclubSection } from '../../utils/routePrefetch';
 
 /** One duplicated slab (half of the stacked track) scrolls by in this many ms. */
 const SUPERCLUB2_MARQUEE_LOOP_MS = 14000;
@@ -44,7 +45,7 @@ const TILES = [
   { id: 'padel-2', title: 'Padel Games', src: imgPaddle2, col: '1 / 3', row: '8 / 9', variant: 'gradient-bottom' },
 ];
 
-function SportMasonryGrid({ slabKey, eagerCount = 0 }) {
+function SportMasonryGrid({ slabKey }) {
   return (
     <div className="superclub2__grid">
       {TILES.map((tile, index) => (
@@ -59,9 +60,9 @@ function SportMasonryGrid({ slabKey, eagerCount = 0 }) {
               alt=""
               className="superclub2__tile-img"
               draggable={false}
-              loading={index < eagerCount ? 'eager' : 'lazy'}
+              loading="eager"
               decoding="async"
-              fetchPriority={index < 2 && eagerCount > 0 ? 'high' : 'auto'}
+              fetchPriority={index < 4 ? 'high' : 'auto'}
             />
           </div>
           {tile.variant === 'gradient-bottom' ? <div className="superclub2__tile-shade superclub2__tile-shade--bottom" aria-hidden /> : null}
@@ -89,6 +90,7 @@ export default function Superclub2Page({
 }) {
   useEffect(() => {
     void preloadSuperclub2TileImages();
+    void warmSuperclubSection();
   }, []);
 
   useEffect(() => {
@@ -223,10 +225,10 @@ export default function Superclub2Page({
         <div className="superclub2__bg-strip-viewport">
           <div className="superclub2__marquee" ref={marqueeRef}>
             <div className="superclub2__marquee-slab">
-              <SportMasonryGrid slabKey="a" eagerCount={4} />
+              <SportMasonryGrid slabKey="a" />
             </div>
             <div className="superclub2__marquee-slab">
-              <SportMasonryGrid slabKey="b" eagerCount={0} />
+              <SportMasonryGrid slabKey="b" />
             </div>
           </div>
         </div>

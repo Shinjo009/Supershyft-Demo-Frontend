@@ -5,13 +5,21 @@
  * dynamic import() ahead of time warms webpack’s module cache so the next
  * `setCurrentPage(...)` mount is not blocked on network + parse for that chunk.
  *
- * Keep prefetch light: aggressive warming of every route + heavy Superclub assets
- * competes with scroll and first paint on Home.
+ * Superclub is demo-critical: warmSuperclubSection() loads all three Superclub
+ * chunks + WebPs in parallel as early as navbar prefetch runs.
  */
 
 import { prefetchPackagesPageData } from '../services/diagnosticPackagesService';
 import { preloadPackageCardImages } from './packagesImagePreload';
 import { preloadSuperclub2TileImages } from './superclub2ImagePreload';
+
+const SUPERCLUB_ROUTE_IDS = [
+  'super-club',
+  'super-club-early-access',
+  'super-club-playlist-confirm',
+];
+
+let superclubWarmPromise = null;
 
 const APP_ROUTE_LOADERS = {
   home: () => import('../pages/HomePage'),
@@ -86,8 +94,8 @@ export const prefetchRouteChunk = (id) => {
         prefetchPackagesPageData();
         void preloadPackageCardImages();
       }
-      if (id === 'super-club' || id === 'super-club-playlist-confirm') {
-        void preloadSuperclub2TileImages();
+      if (SUPERCLUB_ROUTE_IDS.includes(id)) {
+        void warmSuperclubSection();
       }
       await loader();
     } catch (error) {
@@ -96,15 +104,35 @@ export const prefetchRouteChunk = (id) => {
   });
 };
 
-/** Bottom-nav destinations only — avoid warming multi‑MB Superclub assets until opened. */
+/**
+ * Demo-critical: warm Superclub JS chunks + all WebPs in parallel so landing →
+ * early-access → confirm feels instant. Idempotent.
+ */
+export const warmSuperclubSection = () => {
+  if (typeof window === 'undefined') {
+    return Promise.resolve();
+  }
+  if (superclubWarmPromise) {
+    return superclubWarmPromise;
+  }
+
+  superclubWarmPromise = Promise.all([
+    preloadSuperclub2TileImages(),
+    ...SUPERCLUB_ROUTE_IDS.map((id) => {
+      const loader = APP_ROUTE_LOADERS[id];
+      return loader ? loader().catch(() => null) : Promise.resolve(null);
+    }),
+  ]).catch(() => {});
+
+  return superclubWarmPromise;
+};
+
+/** Bottom-nav destinations — Superclub warmed early for instant tab switches. */
 export const prefetchNavbarRoutes = () => {
   prefetchRouteChunk('home');
   prefetchRouteChunk('packages');
   prefetchRouteChunk('super-sync');
-  // Defer Superclub chunk slightly so Home paint stays smooth.
-  if (typeof window !== 'undefined') {
-    window.setTimeout(() => prefetchRouteChunk('super-club'), 1800);
-  }
+  void warmSuperclubSection();
 };
 
 /**
@@ -123,12 +151,14 @@ const LIKELY_NEXT_ROUTES = {
   signup: ['otp'],
   otp: ['health-insights'],
   'health-insights': ['home'],
-  home: ['packages', 'profile', 'blood-markers'],
+  home: ['packages', 'super-club', 'profile', 'blood-markers'],
   profile: ['edit-profile', 'home'],
   packages: ['home'],
   'package-details': ['packages'],
   doctors: ['home'],
-  'super-club': ['home'],
+  'super-club': ['super-club-early-access', 'super-club-playlist-confirm', 'home'],
+  'super-club-early-access': ['super-club-playlist-confirm', 'super-club'],
+  'super-club-playlist-confirm': ['super-club', 'home'],
   'health-scan-index': ['home'],
   'blood-markers': ['home'],
   'disease-risk-analysis': ['disease-detail'],
@@ -147,6 +177,9 @@ export const prefetchLikelyNextRoutes = (currentPage) => {
   }
 
   const run = () => {
+    if (String(currentPage || '') === 'home' || SUPERCLUB_ROUTE_IDS.includes(String(currentPage || ''))) {
+      void warmSuperclubSection();
+    }
     ids.forEach((id) => {
       prefetchRouteChunk(id);
     });

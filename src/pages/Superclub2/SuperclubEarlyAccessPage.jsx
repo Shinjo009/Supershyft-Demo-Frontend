@@ -5,6 +5,8 @@ import tickIcon from '../../images/ques-tick.svg';
 import '../../styles/nutritionLogMcq.css';
 import './SuperclubEarlyAccessPage.css';
 import { SPORT_CHIPS } from './superclubEarlyAccessSports';
+import { warmSuperclubSection } from '../../utils/routePrefetch';
+import { preloadSuperclub2TileImages } from '../../utils/superclub2ImagePreload';
 
 /** When Done with no picks, playlist confirm still needs up to four tiles — use first N in chip order. */
 const DEFAULT_SPORT_COUNT = 4;
@@ -34,6 +36,11 @@ export default function SuperclubEarlyAccessPage({
   const [selected, setSelected] = useState(() => stateFromPayload(initialPayload).selected);
   const [otherNote, setOtherNote] = useState(() => stateFromPayload(initialPayload).otherNote);
   const otherNoteRef = useRef(otherNote);
+
+  useEffect(() => {
+    void preloadSuperclub2TileImages();
+    void warmSuperclubSection();
+  }, []);
 
   useEffect(() => {
     otherNoteRef.current = otherNote;
