@@ -10,12 +10,8 @@ import RiskAnalysisSection, {
   buildHomeBloodMarkersFromBloodParametersResponse,
 } from '../../components/HomePage/RiskAnalysisSection';
 import NavBar from '../../components/NavBar';
-import { BACKEND_BASE_URL, BACKEND_ENABLED, DEMO_MODE } from '../../config/appConfig';
-import { getAccessToken } from '../../utils/authStorage';
-import { resolveDemoRequest } from '../../demo/demoApi';
 import {
   fetchLatestAssessmentReport,
-  getLatestMetsightsBasicOrProAssessmentIdCached,
   peekMyAssessmentsRowsCached,
   resolveEngagementIdFromAssessmentId,
   resolveHealthSpanIndexSourcesFromRows,
@@ -43,10 +39,6 @@ import {
   ensureFitprintAssignedForEngagement,
   loadFitprintHealthSpanIndexState,
 } from '../../utils/fitprintHealthSpanFlow';
-import {
-  getFixedBioAiReportPdfUrl,
-  getFixedBloodReportPdfUrl,
-} from '../../utils/assessmentBloodMarkerSupplements';
 import { loadReassessmentBannerState } from '../../utils/reassessmentBanner';
 import clockCircleSrc from '../../images/clock_circle.svg';
 import clockHandsSrc from '../../images/clock_hands.svg';
@@ -571,20 +563,6 @@ const isScheduledSlotWindowEnded = (slotNorm, now = new Date()) => {
   return now.getTime() >= endAt.getTime() + B2C_SLOT_END_GRACE_MS;
 };
 
-const parseResponseBody = async (response) => {
-  const contentType = response?.headers?.get?.('content-type') || '';
-  if (contentType.toLowerCase().includes('application/json')) {
-    return response.json();
-  }
-
-  const text = await response.text();
-  try {
-    return text ? JSON.parse(text) : {};
-  } catch {
-    return { message: text };
-  }
-};
-
 const HomePage = ({
   userName = 'User',
   userAge = null,
@@ -656,8 +634,6 @@ const HomePage = ({
   /** null = overview pipeline has not returned blood markers yet; array = rows for RiskAnalysisSection (avoids a second request + idle delay). */
   const [homeBloodMarkersForSection, setHomeBloodMarkersForSection] = useState(null);
   const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false);
-  /** null | 'bio-ai' | 'blood' — only the active row shows "Downloading..." */
-  const [downloadingReportKind, setDownloadingReportKind] = useState(null);
   const [showReassessmentBanner, setShowReassessmentBanner] = useState(false);
   const [overviewAnchorAssessmentId, setOverviewAnchorAssessmentId] = useState(
     () => preloadedData?.anchorAssessmentId ?? null,
@@ -1554,167 +1530,9 @@ const HomePage = ({
     setIsDownloadMenuOpen(false);
   };
 
-  const handleDownloadBioAiReport = async () => {
-    if (downloadingReportKind !== null) {
-      return;
-    }
-
-    setDownloadingReportKind('bio-ai');
-
-    try {
-      const assessmentId = await getLatestMetsightsBasicOrProAssessmentIdCached();
-      if (!Number.isFinite(assessmentId) || assessmentId <= 0) {
-        throw new Error('No Metsights Basic or Pro report available yet.');
-      }
-
-      const fixedBioAiPdfUrl = getFixedBioAiReportPdfUrl(assessmentId);
-      if (fixedBioAiPdfUrl) {
-        const link = document.createElement('a');
-        link.href = fixedBioAiPdfUrl;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setIsDownloadMenuOpen(false);
-        return;
-      }
-
-      let reportUrl = null;
-
-      if (DEMO_MODE) {
-        const body = await resolveDemoRequest({
-          path: `/reports/${assessmentId}/bio-ai/pdf`,
-          method: 'GET',
-        });
-        reportUrl = body?.data?.report_url || body?.report_url;
-      } else {
-        if (!BACKEND_ENABLED) {
-          throw new Error('Backend base URL is not configured.');
-        }
-
-        const accessToken = getAccessToken();
-        if (!accessToken) {
-          throw new Error('You are not logged in.');
-        }
-
-        const response = await fetch(`${BACKEND_BASE_URL}/reports/${assessmentId}/bio-ai/pdf`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-        });
-
-        const body = await parseResponseBody(response);
-
-        if (!response.ok) {
-          throw new Error(body?.message || body?.detail || 'Failed to download report.');
-        }
-
-        reportUrl = body?.data?.report_url || body?.report_url;
-      }
-
-      if (!reportUrl || typeof reportUrl !== 'string') {
-        throw new Error('Report URL is missing from API response.');
-      }
-
-      const link = document.createElement('a');
-      link.href = reportUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
-      setIsDownloadMenuOpen(false);
-    } catch (error) {
-      console.error('Failed to download Bio-AI report PDF:', error);
-      window.alert(error?.message || 'Failed to download report. Please try again.');
-    } finally {
-      setDownloadingReportKind(null);
-    }
-  };
-
-  const handleDownloadBloodReport = async () => {
-    if (downloadingReportKind !== null) {
-      return;
-    }
-
-    setDownloadingReportKind('blood');
-
-    try {
-      const assessmentId = await getLatestMetsightsBasicOrProAssessmentIdCached();
-      if (!Number.isFinite(assessmentId) || assessmentId <= 0) {
-        throw new Error('No Metsights Basic or Pro report available yet.');
-      }
-
-      const fixedBloodPdfUrl = getFixedBloodReportPdfUrl(assessmentId);
-      if (fixedBloodPdfUrl) {
-        const link = document.createElement('a');
-        link.href = fixedBloodPdfUrl;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setIsDownloadMenuOpen(false);
-        return;
-      }
-
-      let reportUrl = null;
-
-      if (DEMO_MODE) {
-        const body = await resolveDemoRequest({
-          path: `/reports/${assessmentId}/blood-parameters/pdf`,
-          method: 'GET',
-        });
-        reportUrl = body?.data?.report_url || body?.report_url;
-      } else {
-        const accessToken = getAccessToken();
-        if (!accessToken) {
-          throw new Error('You are not logged in.');
-        }
-
-        if (!BACKEND_ENABLED) {
-          throw new Error('Backend base URL is not configured.');
-        }
-
-        const response = await fetch(`${BACKEND_BASE_URL}/reports/${assessmentId}/blood-parameters/pdf`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-        });
-
-        const body = await parseResponseBody(response);
-
-        if (!response.ok) {
-          throw new Error(body?.message || body?.detail || 'Failed to download report.');
-        }
-
-        reportUrl = body?.data?.report_url || body?.report_url;
-      }
-
-      if (!reportUrl || typeof reportUrl !== 'string') {
-        throw new Error('Report URL is missing from API response.');
-      }
-
-      const link = document.createElement('a');
-      link.href = reportUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
-      setIsDownloadMenuOpen(false);
-    } catch (error) {
-      console.error('Failed to download Blood Parameters report PDF:', error);
-      window.alert(error?.message || 'Failed to download report. Please try again.');
-    } finally {
-      setDownloadingReportKind(null);
-    }
-  };
+  // Demo showcase only — list report types without opening or downloading PDFs.
+  const handleDownloadBioAiReport = () => {};
+  const handleDownloadBloodReport = () => {};
 
   const handleHealthScanCircleClick = (item) => {
     const tabByLabel = {
@@ -2259,20 +2077,18 @@ const HomePage = ({
             type="button"
             className="home-page__download-panel-item"
             onClick={handleDownloadBioAiReport}
-            disabled={downloadingReportKind !== null}
-            aria-busy={downloadingReportKind === 'bio-ai'}
+            aria-label="Bio-AI Health Report (preview only)"
           >
-            <span>{downloadingReportKind === 'bio-ai' ? 'Downloading report...' : 'Bio-AI Health Report'}</span>
+            <span>Bio-AI Health Report</span>
             <HomeReportEyeIcon />
           </button>
           <button
             type="button"
             className="home-page__download-panel-item"
             onClick={handleDownloadBloodReport}
-            disabled={downloadingReportKind !== null}
-            aria-busy={downloadingReportKind === 'blood'}
+            aria-label="Blood Report (preview only)"
           >
-            <span>{downloadingReportKind === 'blood' ? 'Downloading report...' : 'Blood Report'}</span>
+            <span>Blood Report</span>
             <HomeReportEyeIcon />
           </button>
         </div>
