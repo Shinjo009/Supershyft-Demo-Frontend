@@ -5,6 +5,11 @@ import {
   createInitialDemoState,
 } from './demoData';
 import { buildPackageTestsPayload } from './packageTestsCatalog';
+import {
+  getClinicalDiseaseTrendByCode,
+  getClinicalTrendHistoryByKey,
+  resolveClinicalNarrativeForTest,
+} from './clinicalMarkerDetails';
 
 let state = createInitialDemoState();
 
@@ -116,22 +121,6 @@ const parseReferenceRange = (raw) => {
   };
 };
 
-/** Distinct multi-point shapes (fractions of range span) so charts are not flat. */
-const TREND_SHAPES = [
-  [-0.85, 0.35, 0],
-  [0.95, -0.25, 0],
-  [-0.45, 0.7, 0],
-  [0.55, -0.8, 0],
-  [-0.7, -0.15, 0],
-  [0.25, 0.85, 0],
-  [0.8, 0.15, 0],
-  [-0.3, -0.75, 0],
-  [0.6, -0.4, 0],
-  [-0.95, 0.1, 0],
-  [0.4, 0.55, 0],
-  [-0.2, 0.9, 0],
-];
-
 const TREND_DATES = ['2025-08-01', '2026-02-01', '2026-07-20'];
 
 const findBloodParameterTest = (parameterKey) => {
@@ -156,6 +145,22 @@ const findBloodParameterTest = (parameterKey) => {
   return null;
 };
 
+const findBloodParameterByDiagnosticId = (diagnosticTestId) => {
+  const id = Number(diagnosticTestId);
+  if (!Number.isFinite(id)) {
+    return null;
+  }
+
+  for (const group of state.bloodParameters || []) {
+    for (const test of group.tests || []) {
+      if (Number(test?.diagnostic_test_id) === id || Number(test?.test_id) === id) {
+        return test;
+      }
+    }
+  }
+  return null;
+};
+
 const resolveBloodTrendContext = (parameterKey) => {
   const test = findBloodParameterTest(parameterKey);
   if (test) {
@@ -168,13 +173,14 @@ const resolveBloodTrendContext = (parameterKey) => {
     }
 
     const latest = Number(test.value);
-    if (Number.isFinite(latest) && Number.isFinite(low) && Number.isFinite(high) && high !== low) {
+    if (Number.isFinite(latest)) {
       return {
         latest,
-        low,
-        high,
+        low: Number.isFinite(low) ? low : latest * 0.8,
+        high: Number.isFinite(high) ? high : latest * 1.2,
         unit: String(test.unit || '').trim(),
         parameter: String(test.parameter_key || parameterKey).trim(),
+        parameterKey: String(test.parameter_key || parameterKey).trim(),
       };
     }
   }
@@ -188,30 +194,25 @@ const resolveBloodTrendContext = (parameterKey) => {
     high: center + half,
     unit: 'mg/dL',
     parameter: String(parameterKey || 'blood_parameter').trim(),
+    parameterKey: String(parameterKey || 'blood_parameter').trim(),
   };
 };
 
-const buildVariedSeries = (latest, low, high, seed) => {
-  const span = Math.max(Math.abs(high - low), Math.abs(latest) * 0.12, 0.5);
-  const shape = TREND_SHAPES[seed % TREND_SHAPES.length];
-  const flip = seed % 2 === 0 ? 1 : -1;
+/**
+ * Build a short, clinically plausible serial ending at `latest`.
+ * Changes stay modest (~4–12% of span) so charts don't jump bands unrealistically.
+ */
+const buildClinicalWalkSeries = (latest, low, high, seed) => {
+  const span = Math.max(Math.abs(high - low), Math.abs(latest) * 0.08, 0.4);
+  const step = span * (0.06 + ((seed % 5) * 0.015));
+  const improving = seed % 3 !== 0;
+  const direction = improving ? 1 : -1;
 
-  const values = shape.map((fraction, index) => {
-    if (index === shape.length - 1) {
-      return roundTrendValue(latest);
-    }
-    const wobble = ((seed >> (index + 2)) % 5) * 0.04 * span;
-    return roundTrendValue(latest + (flip * fraction * span) + (index % 2 === 0 ? wobble : -wobble));
-  });
+  // Prior points gently approach the latest result (common retest pattern).
+  const mid = latest - (direction * step);
+  const early = mid - (direction * step * (1.15 + ((seed % 4) * 0.08)));
 
-  // Guarantee visible movement even if rounding collapsed values.
-  for (let index = 0; index < values.length - 1; index += 1) {
-    if (values[index] === values[index + 1]) {
-      values[index] = roundTrendValue(values[index] + (index % 2 === 0 ? -1 : 1) * span * 0.2);
-    }
-  }
-
-  return values;
+  return [early, mid, latest].map(roundTrendValue);
 };
 
 const buildTrends = (query) => {
@@ -220,8 +221,19 @@ const buildTrends = (query) => {
 
   if (bloodParameter) {
     const ctx = resolveBloodTrendContext(bloodParameter);
-    const seed = hashSeed(bloodParameter);
-    const values = buildVariedSeries(ctx.latest, ctx.low, ctx.high, seed);
+    const curated = getClinicalTrendHistoryByKey(ctx.parameterKey || bloodParameter);
+    const values = curated
+      || buildClinicalWalkSeries(
+        ctx.latest,
+        ctx.low,
+        ctx.high,
+        hashSeed(ctx.parameterKey || bloodParameter),
+      );
+
+    // Ensure the newest point matches the current report value.
+    if (Number.isFinite(ctx.latest)) {
+      values[values.length - 1] = roundTrendValue(ctx.latest);
+    }
 
     return wrapData({
       parameter: ctx.parameter || bloodParameter,
@@ -247,12 +259,15 @@ const buildTrends = (query) => {
     ?? (40 + (diseaseSeed % 40)),
   );
 
-  const riskValues = buildVariedSeries(
+  const curatedDisease = getClinicalDiseaseTrendByCode(diseaseKey);
+  const riskValues = (curatedDisease || buildClinicalWalkSeries(
     latestRisk,
-    Math.max(0, latestRisk - 25),
-    Math.min(100, latestRisk + 25),
+    Math.max(0, latestRisk - 20),
+    Math.min(100, latestRisk + 20),
     diseaseSeed,
-  ).map((value) => Math.max(5, Math.min(95, Math.round(value))));
+  )).map((value) => Math.max(5, Math.min(95, Math.round(value))));
+
+  riskValues[riskValues.length - 1] = Math.max(5, Math.min(95, Math.round(latestRisk)));
 
   return wrapData({
     parameter: diseaseKey,
@@ -516,14 +531,20 @@ export const resolveDemoRequest = async ({
 
   if (verb === 'GET' && /^\/diagnostics\/health-parameters\/\d+$/.test(pathOnly)) {
     const testId = Number(pathOnly.split('/').pop());
-    const detail = state.diagnosticsHealthParameters[testId] || {
-      meaning: 'This marker helps assess metabolic and organ health trends over time.',
-      causes_when_high: ['Lifestyle factors', 'Diet patterns'],
-      causes_when_low: ['Nutrient gaps', 'Underlying conditions'],
-      effects_when_high: ['May indicate elevated risk'],
-      effects_when_low: ['May indicate deficiency risk'],
-      causes: ['Lifestyle and clinical factors'],
-      effects: ['Health outcome impact'],
+    const fromState = state.diagnosticsHealthParameters[testId];
+    if (fromState) {
+      return wrapData(clone(fromState));
+    }
+
+    const test = findBloodParameterByDiagnosticId(testId);
+    const detail = resolveClinicalNarrativeForTest(test) || {
+      meaning: 'This marker is interpreted against its reference interval and clinical context over time.',
+      causes_when_high: ['Metabolic stress', 'Dietary pattern', 'Organ-specific dysfunction'],
+      causes_when_low: ['Nutrient insufficiency', 'Reduced synthesis or increased loss'],
+      effects_when_high: ['May indicate elevated clinical risk'],
+      effects_when_low: ['May indicate deficiency or reduced physiologic reserve'],
+      causes: ['Clinical and lifestyle factors'],
+      effects: ['Potential impact on metabolic and organ health'],
     };
     return wrapData(clone(detail));
   }

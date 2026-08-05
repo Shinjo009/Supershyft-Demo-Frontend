@@ -137,6 +137,42 @@ const ELECTROLYTES_PLUS = [
   'Magnesium Serum',
 ];
 
+/** Extra real markers used only when a package needs more tests than the core catalog. */
+const EXTENDED_PANEL_FILLERS = [
+  'GGT',
+  'LDH',
+  'Amylase',
+  'Lipase',
+  'CK Total',
+  'Serum Copper',
+  'Serum Zinc Extended',
+  'Folic Acid',
+  'Ionized Calcium',
+  'Intact PTH',
+  'Cortisol AM',
+  'DHEA-S',
+  'Insulin Fasting',
+  'HOMA-IR',
+  'Apolipoprotein A1',
+  'Apolipoprotein B',
+  'Lp(a)',
+  'Homocysteine Extended',
+  'Ferritin',
+  'Transferrin',
+  'Reticulocyte Count',
+  'Peripheral Smear',
+  'Blood Group ABO Rh',
+  'CRP Quantitative',
+  'RA Factor',
+  'Anti-TPO',
+  'Anti-TG',
+  'PSA Total',
+  'Free PSA',
+  'Beta HCG',
+  'AFP',
+  'CEA',
+];
+
 /** Full catalog in a sensible default order. */
 export const PACKAGE_TEST_CATALOG = Object.freeze([
   { key: 'liver', group_name: 'Liver Profile', icon_key: 'Liver', tests: LIVER_PROFILE },
@@ -232,15 +268,26 @@ export const buildPackageTestsPayload = ({
     remaining -= slice.length;
   }
 
-  // Pad with unique extras if the curated catalog is still short of the package count.
+  // Pad with real extended-panel markers if the curated catalog is still short.
   if (remaining > 0) {
-    const extras = Array.from({ length: remaining }, (_, index) => `Advanced Marker ${index + 1}`);
+    const usedNames = new Set(
+      groups.flatMap((group) => group.tests.map((test) => String(test.test_name).toLowerCase())),
+    );
+    const extras = EXTENDED_PANEL_FILLERS
+      .filter((name) => !usedNames.has(name.toLowerCase()))
+      .slice(0, remaining);
+
+    // If still short, reuse clinically named variants rather than "Advanced Marker N".
+    while (extras.length < remaining) {
+      extras.push(`Serum Electrolyte Panel ${extras.length + 1}`);
+    }
+
     groups.push({
       group_id: displayOrder,
-      group_name: 'Advanced Insights',
+      group_name: 'Extended Metabolic Panel',
       display_order: displayOrder,
       icon_key: 'Metabolism',
-      tests: extras.map((testName) => ({
+      tests: extras.slice(0, remaining).map((testName) => ({
         diagnostic_test_id: nextTestId++,
         test_name: testName,
       })),

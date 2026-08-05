@@ -4,6 +4,7 @@
  */
 
 import { buildPackageTestsById } from './packageTestsCatalog';
+import { getClinicalNarrativeByKey } from './clinicalMarkerDetails';
 
 export const DEMO_IDS = Object.freeze({
   userId: 1001,
@@ -212,7 +213,7 @@ export const createInitialDemoState = () => {
       low_risk: [
         { name: 'Thyroid Health', risk_score_scaled: 22 },
         { name: 'Cardiac Health', risk_score_scaled: 34 },
-        { name: 'Obesity', risk_score_scaled: 40 },
+        { name: 'Hypertension', risk_score_scaled: 44 },
       ],
     },
     risk_analysis: [
@@ -362,7 +363,7 @@ export const createInitialDemoState = () => {
         {
           test_name: 'eGFR',
           parameter_key: 'egfr',
-          value: 94,
+          value: 98,
           lower_range: 90,
           higher_range: 120,
           unit: 'mL/min/1.73m2',
@@ -439,23 +440,23 @@ export const createInitialDemoState = () => {
       disease_percentile: 62,
       lifestyle_contribution: 52,
       meaning:
-        'Metabolic syndrome reflects a cluster of markers linked to insulin resistance, central fat, and long-term cardiometabolic risk.',
+        'Metabolic syndrome is a cluster of insulin resistance, atherogenic lipids, central adiposity, and blood-pressure elevation that multiplies long-term cardiometabolic risk.',
       causes_when_high: [
-        'High refined-carb intake',
+        'High refined-carbohydrate intake',
         'Low physical activity',
-        'Central obesity',
+        'Central adiposity and family metabolic history',
       ],
-      causes_when_low: ['Balanced diet', 'Regular exercise'],
+      causes_when_low: ['Balanced macronutrient intake', 'Regular aerobic and resistance training'],
       effects_when_high: [
-        'Higher diabetes risk',
-        'Elevated cardiovascular risk',
+        'Higher progression risk to type 2 diabetes',
+        'Accelerated atherosclerotic cardiovascular risk',
       ],
       effects_when_low: ['Lower long-term metabolic burden'],
       what_to_do_when_high: [
-        'Cut refined carbs and processed foods',
-        'Exercise regularly and improve sleep',
+        'Reduce refined carbs and ultra-processed foods',
+        'Target 150+ minutes of weekly activity and protect sleep duration',
       ],
-      what_to_do_when_low: ['Maintain current lifestyle habits'],
+      what_to_do_when_low: ['Maintain current diet, activity, and sleep pattern'],
     },
     dyslipidemia: {
       code: 'dyslipidemia',
@@ -464,13 +465,13 @@ export const createInitialDemoState = () => {
       disease_percentile: 57,
       lifestyle_contribution: 50,
       meaning:
-        'Dyslipidemia indicates an imbalance in blood lipids that can raise long-term cardiovascular risk.',
-      causes_when_high: ['High saturated fat intake', 'Low activity', 'Genetic predisposition'],
-      causes_when_low: ['Heart-healthy diet', 'Regular cardio'],
-      effects_when_high: ['Plaque buildup risk', 'Higher cardiac events risk'],
-      effects_when_low: ['Better vascular health'],
-      what_to_do_when_high: ['Increase fibre', 'Reduce fried foods', 'Walk daily'],
-      what_to_do_when_low: ['Keep current nutrition pattern'],
+        'Dyslipidemia here reflects an atherogenic pattern—elevated LDL/triglycerides with suboptimal HDL—that raises lifelong coronary risk.',
+      causes_when_high: ['Saturated and fried-food intake', 'Insulin resistance', 'Genetic lipid predisposition'],
+      causes_when_low: ['High-fibre diet', 'Consistent cardio fitness', 'Weight optimization'],
+      effects_when_high: ['Plaque accumulation risk', 'Higher future cardiac event risk'],
+      effects_when_low: ['More favorable vascular risk trajectory'],
+      what_to_do_when_high: ['Increase soluble fibre', 'Limit fried foods', 'Walk briskly most days'],
+      what_to_do_when_low: ['Continue current nutrition and activity pattern'],
     },
     type_2_diabetes: {
       code: 'type_2_diabetes',
@@ -479,13 +480,103 @@ export const createInitialDemoState = () => {
       disease_percentile: 50,
       lifestyle_contribution: 44,
       meaning:
-        'Type 2 diabetes risk reflects how well your body manages blood sugar over time.',
-      causes_when_high: ['Insulin resistance', 'Sedentary lifestyle', 'Family history'],
-      causes_when_low: ['Stable glucose control', 'Active lifestyle'],
-      effects_when_high: ['Higher long-term complication risk'],
-      effects_when_low: ['Lower metabolic burden'],
-      what_to_do_when_high: ['Prioritize protein and fibre', 'Strength train 2x/week'],
-      what_to_do_when_low: ['Continue monitoring habits'],
+        'Type 2 diabetes risk reflects impaired fasting glucose and rising HbA1c in the prediabetes band, amplified by family history.',
+      causes_when_high: ['Insulin resistance', 'Sedentary pattern', 'First-degree family history of diabetes'],
+      causes_when_low: ['Stable glucose control', 'Protein- and fibre-forward meals', 'Resistance training'],
+      effects_when_high: ['Higher risk of progression to diabetes and microvascular complications'],
+      effects_when_low: ['Lower long-term glycemic burden'],
+      what_to_do_when_high: ['Prioritize protein and fibre at each meal', 'Strength train at least twice weekly'],
+      what_to_do_when_low: ['Continue glucose-aware habits and periodic retesting'],
+    },
+    obesity: {
+      code: 'obesity',
+      name: 'Obesity',
+      risk_score_scaled: 52,
+      disease_percentile: 55,
+      lifestyle_contribution: 58,
+      meaning:
+        'Obesity risk reflects excess adiposity that drives insulin resistance, dyslipidemia, and inflammatory load.',
+      causes_when_high: ['Caloric surplus', 'Low NEAT / sitting time', 'Short sleep'],
+      causes_when_low: ['Calorie-appropriate intake', 'Daily movement', 'Adequate sleep'],
+      effects_when_high: ['Higher cardiometabolic and joint-load risk'],
+      effects_when_low: ['Improved metabolic flexibility'],
+      what_to_do_when_high: ['Create a sustainable calorie deficit', 'Combine walking with resistance training'],
+      what_to_do_when_low: ['Maintain weight within a healthy range'],
+    },
+    oxidative_stress: {
+      code: 'oxidative_stress',
+      name: 'Oxidative Stress',
+      risk_score_scaled: 58,
+      disease_percentile: 60,
+      lifestyle_contribution: 48,
+      meaning:
+        'Oxidative stress risk estimates imbalance between free-radical load and antioxidant defenses, often rising with metabolic inflammation.',
+      causes_when_high: ['Ultra-processed diet', 'Poor sleep', 'Chronic low-grade inflammation'],
+      causes_when_low: ['Colorful plant intake', 'Regular activity', 'Smoke-free status'],
+      effects_when_high: ['Cellular and endothelial stress', 'Faster biologic aging signals'],
+      effects_when_low: ['Better recovery and vascular resilience'],
+      what_to_do_when_high: ['Increase vegetables, berries, and sleep consistency', 'Avoid smoking and excess alcohol'],
+      what_to_do_when_low: ['Keep antioxidant-rich dietary pattern'],
+    },
+    hypertension: {
+      code: 'hypertension',
+      name: 'Hypertension',
+      risk_score_scaled: 44,
+      disease_percentile: 48,
+      lifestyle_contribution: 42,
+      meaning:
+        'Hypertension risk reflects blood-pressure trajectory and vascular stiffness contributors before sustained clinical hypertension.',
+      causes_when_high: ['High sodium intake', 'Central adiposity', 'Family history of hypertension'],
+      causes_when_low: ['DASH-style diet', 'Aerobic fitness', 'Healthy body weight'],
+      effects_when_high: ['Higher stroke and cardiac workload risk'],
+      effects_when_low: ['Lower vascular event risk'],
+      what_to_do_when_high: ['Reduce salt, manage weight, and walk daily'],
+      what_to_do_when_low: ['Continue BP-friendly habits and home monitoring if advised'],
+    },
+    cardiac_health: {
+      code: 'cardiac_health',
+      name: 'Cardiac Health',
+      risk_score_scaled: 34,
+      disease_percentile: 38,
+      lifestyle_contribution: 36,
+      meaning:
+        'Cardiac health risk aggregates lipid, glycemic, and lifestyle signals that influence coronary and myocardial risk over time.',
+      causes_when_high: ['Atherogenic lipids', 'Smoking', 'Uncontrolled glucose or blood pressure'],
+      causes_when_low: ['Cardiorespiratory fitness', 'Heart-healthy diet', 'Non-smoking status'],
+      effects_when_high: ['Higher long-term coronary event probability'],
+      effects_when_low: ['More favorable cardiac outlook'],
+      what_to_do_when_high: ['Optimize lipids and glucose', 'Build weekly aerobic capacity'],
+      what_to_do_when_low: ['Maintain fitness and preventive labs'],
+    },
+    nafld: {
+      code: 'nafld',
+      name: 'NAFLD',
+      risk_score_scaled: 47,
+      disease_percentile: 51,
+      lifestyle_contribution: 55,
+      meaning:
+        'NAFLD risk reflects metabolic fatty-liver tendency driven by insulin resistance and visceral adiposity.',
+      causes_when_high: ['Central obesity', 'High sugar intake', 'Sedentary lifestyle'],
+      causes_when_low: ['Weight reduction', 'Reduced fructose/sugar', 'Regular exercise'],
+      effects_when_high: ['Progression risk toward steatohepatitis and fibrosis over years'],
+      effects_when_low: ['Improved hepatic metabolic health'],
+      what_to_do_when_high: ['Aim for gradual 5–10% weight loss', 'Limit sugary beverages'],
+      what_to_do_when_low: ['Maintain liver-friendly weight and activity'],
+    },
+    thyroid_health: {
+      code: 'thyroid_health',
+      name: 'Thyroid Health',
+      risk_score_scaled: 22,
+      disease_percentile: 28,
+      lifestyle_contribution: 20,
+      meaning:
+        'Thyroid health risk is currently low, with TSH and Free T4 in a stable euthyroid pattern.',
+      causes_when_high: ['Autoimmune thyroiditis', 'Iodine imbalance', 'Medication effects'],
+      causes_when_low: ['Intact hypothalamic–pituitary–thyroid regulation'],
+      effects_when_high: ['Energy, weight, and heart-rate dysregulation'],
+      effects_when_low: ['Stable metabolic and energy regulation'],
+      what_to_do_when_high: ['Repeat thyroid panel and review symptoms with a clinician'],
+      what_to_do_when_low: ['Retest periodically or if new symptoms appear'],
     },
   },
   healthSpanIndex: {
@@ -1036,20 +1127,20 @@ export const createInitialDemoState = () => {
       responses: [],
     },
   },
-  diagnosticsHealthParameters: {
-    [DEMO_IDS.diagnosticTestIdAlbumin]: {
-      meaning:
-        'Albumin is the main protein in blood that maintains fluid balance and transports hormones, vitamins, and medicines.',
-      causes_when_high: ['Dehydration', 'High protein intake'],
-      causes_when_low: ['Liver dysfunction', 'Kidney protein loss', 'Malnutrition'],
-      effects_when_high: ['May indicate concentrated blood volume'],
-      effects_when_low: ['Fluid retention', 'Impaired transport of nutrients'],
-      causes: ['Liver issues', 'Nutritional deficiency'],
-      effects: ['Edema risk', 'Reduced recovery'],
-    },
-  },
+  diagnosticsHealthParameters: {},
   nextSubProfileId: 1100,
   };
   state.packageTestsById = buildPackageTestsById(state.packages);
+  (state.bloodParameters || []).forEach((group) => {
+    (group.tests || []).forEach((test) => {
+      const id = Number(test?.diagnostic_test_id ?? test?.test_id);
+      if (!Number.isFinite(id)) return;
+      const narrative = getClinicalNarrativeByKey(test.parameter_key)
+        || getClinicalNarrativeByKey(test.test_name);
+      if (narrative) {
+        state.diagnosticsHealthParameters[id] = { ...narrative };
+      }
+    });
+  });
   return state;
 };
