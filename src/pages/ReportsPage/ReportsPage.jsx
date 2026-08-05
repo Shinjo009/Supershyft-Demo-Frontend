@@ -1,15 +1,20 @@
 import React from 'react';
 import './ReportsPage.css';
 import pdfIcon from '../../images/pdf.svg';
+import { openBioAiHealthReport } from '../../utils/healthReportDownload';
 
 const REPORT_ITEMS = Object.freeze([
   {
     id: 'bio-ai',
     label: 'Bio-AI Health Report',
+    openReport: openBioAiHealthReport,
+    subtitle: 'Tap to view',
   },
   {
     id: 'blood',
     label: 'Blood Report',
+    openReport: null,
+    subtitle: 'Available with SuperShyft',
   },
 ]);
 
@@ -21,44 +26,78 @@ const ReportEyeIcon = () => (
 );
 
 /**
- * ReportsPage — showcase Bio-AI and Blood reports (view/download disabled for demo).
+ * ReportsPage — Bio-AI opens the bundled demo PDF; Blood stays showcase-only.
  */
-const ReportsPage = ({ onBack }) => (
-  <div className="reports-page">
-    <div className="reports-page__header">
-      <button
-        className="reports-page__back-btn"
-        onClick={onBack}
-        aria-label="Go back"
-        type="button"
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
+const ReportsPage = ({ onBack }) => {
+  const handleOpenReport = (reportItem) => {
+    if (typeof reportItem.openReport !== 'function') {
+      return;
+    }
+    reportItem.openReport();
+  };
 
-      <h1 className="reports-page__title">Reports</h1>
-    </div>
-
-    <div className="reports-page__list">
-      {REPORT_ITEMS.map((reportItem) => (
-        <div
-          key={reportItem.id}
-          className="reports-page__row"
-          aria-label={`${reportItem.label} (preview only)`}
+  return (
+    <div className="reports-page">
+      <div className="reports-page__header">
+        <button
+          className="reports-page__back-btn"
+          onClick={onBack}
+          aria-label="Go back"
+          type="button"
         >
-          <img src={pdfIcon} alt="" aria-hidden="true" className="reports-page__pdf-icon" />
-          <div className="reports-page__meta">
-            <p className="reports-page__name">{reportItem.label}</p>
-            <p className="reports-page__date">Available with SuperShyft</p>
-          </div>
-          <span className="reports-page__open-icon" aria-hidden="true">
-            <ReportEyeIcon />
-          </span>
-        </div>
-      ))}
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+
+        <h1 className="reports-page__title">Reports</h1>
+      </div>
+
+      <div className="reports-page__list">
+        {REPORT_ITEMS.map((reportItem) => {
+          const canOpen = typeof reportItem.openReport === 'function';
+
+          if (!canOpen) {
+            return (
+              <div
+                key={reportItem.id}
+                className="reports-page__row"
+                aria-label={`${reportItem.label} (preview only)`}
+              >
+                <img src={pdfIcon} alt="" aria-hidden="true" className="reports-page__pdf-icon" />
+                <div className="reports-page__meta">
+                  <p className="reports-page__name">{reportItem.label}</p>
+                  <p className="reports-page__date">{reportItem.subtitle}</p>
+                </div>
+                <span className="reports-page__open-icon" aria-hidden="true">
+                  <ReportEyeIcon />
+                </span>
+              </div>
+            );
+          }
+
+          return (
+            <button
+              key={reportItem.id}
+              type="button"
+              className="reports-page__row reports-page__row-btn"
+              onClick={() => handleOpenReport(reportItem)}
+              aria-label={`View ${reportItem.label}`}
+            >
+              <img src={pdfIcon} alt="" aria-hidden="true" className="reports-page__pdf-icon" />
+              <div className="reports-page__meta">
+                <p className="reports-page__name">{reportItem.label}</p>
+                <p className="reports-page__date">{reportItem.subtitle}</p>
+              </div>
+              <span className="reports-page__open-icon" aria-hidden="true">
+                <ReportEyeIcon />
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default ReportsPage;

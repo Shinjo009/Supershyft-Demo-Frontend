@@ -40,6 +40,7 @@ import {
   loadFitprintHealthSpanIndexState,
 } from '../../utils/fitprintHealthSpanFlow';
 import { loadReassessmentBannerState } from '../../utils/reassessmentBanner';
+import { openBioAiHealthReport } from '../../utils/healthReportDownload';
 import clockCircleSrc from '../../images/clock_circle.svg';
 import clockHandsSrc from '../../images/clock_hands.svg';
 
@@ -1530,8 +1531,11 @@ const HomePage = ({
     setIsDownloadMenuOpen(false);
   };
 
-  // Demo showcase only — list report types without opening or downloading PDFs.
-  const handleDownloadBioAiReport = () => {};
+  // Bio-AI opens the bundled demo PDF; Blood stays showcase-only.
+  const handleDownloadBioAiReport = () => {
+    openBioAiHealthReport();
+    setIsDownloadMenuOpen(false);
+  };
   const handleDownloadBloodReport = () => {};
 
   const handleHealthScanCircleClick = (item) => {
@@ -2077,7 +2081,7 @@ const HomePage = ({
             type="button"
             className="home-page__download-panel-item"
             onClick={handleDownloadBioAiReport}
-            aria-label="Bio-AI Health Report (preview only)"
+            aria-label="View Bio-AI Health Report"
           >
             <span>Bio-AI Health Report</span>
             <HomeReportEyeIcon />
