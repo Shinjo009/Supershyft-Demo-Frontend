@@ -57,11 +57,11 @@ const DISEASES_DATA = [
 /** Single action line per disease (home Risk Analysis cards); not varied by risk band. */
 const ACTION_COPY_BY_DISEASE = {
   metabolic:
-    'Focus on improving overall metabolic health through consistent physical activity, balanced nutrition, quality sleep, and stress management. Even modest weight loss can significantly improve blood pressure, blood sugar, and cholesterol within a few months.',
+    'Cut refined carbs and processed foods, exercise regularly, manage weight, improve sleep quality, and reduce stress consistently; noticeable improvements can be seen within 8 - 12 weeks.',
   'metabolic syndrome':
-    'Focus on improving overall metabolic health through consistent physical activity, balanced nutrition, quality sleep, and stress management. Even modest weight loss can significantly improve blood pressure, blood sugar, and cholesterol within a few months.',
+    'Cut refined carbs and processed foods, exercise regularly, manage weight, improve sleep quality, and reduce stress consistently; noticeable improvements can be seen within 8 - 12 weeks.',
   'type 2 diabetes':
-    'Prioritize meals with high fiber and fewer refined carbohydrates to improve blood sugar control. Aim for at least 30 minutes of daily movement, maintain a healthy body weight, and monitor glucose levels regularly to reduce long-term complications.',
+    'Reduce refined carbs and sugars, stay physically active daily, maintain a healthy weight, improve sleep quality, manage stress, and consult a doctor for a comprehensive diabetes prevention plan.',
   hypertension:
     'Reduce salt and processed food intake, prioritize aerobic exercise, manage body weight, limit alcohol, quit smoking, improve sleep quality, and consult a doctor for blood pressure management.',
   obesity:
@@ -79,7 +79,7 @@ const ACTION_COPY_BY_DISEASE = {
   'thyroid health':
     'Consult a doctor for a comprehensive thyroid evaluation while improving sleep quality, reducing stress, and addressing potential nutritional deficiencies alongside prescribed treatment if needed.',
   dyslipidemia:
-    'Choose foods rich in healthy fats, soluble fiber, and lean protein while limiting saturated and trans fats. Regular aerobic exercise and periodic lipid profile testing can help improve cholesterol balance and lower cardiovascular risk.',
+    'Reduce saturated fats, refined carbs, sugars, and processed foods, exercise regularly, quit smoking, and consult a doctor for a detailed lipid profile evaluation and management plan.',
   'oxidative stress':
     'Increase intake of antioxidant-rich whole foods, reduce processed foods and sugar, quit smoking, limit alcohol intake, engage in moderate exercise, and prioritize restorative sleep.',
 };
