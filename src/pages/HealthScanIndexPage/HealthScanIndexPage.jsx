@@ -464,12 +464,25 @@ const HealthScanIndexPage = ({ onBack, initialTab = 0 }) => {
     ),
   );
 
+  const waistMetric = (() => {
+    const raw = fitness?.waist;
+    if (raw && typeof raw === 'object') {
+      const value = Number(raw.value ?? raw.cm ?? raw.inches);
+      const unit = String(raw.unit ?? fitness?.ideal_waist?.unit ?? '').trim();
+      return { value, unit };
+    }
+    return {
+      value: Number(raw),
+      unit: String(fitness?.ideal_waist?.unit ?? '').trim(),
+    };
+  })();
+
   const waistIdealRangeDisplay = (() => {
     const band = fitness?.ideal_waist;
     if (!band || typeof band !== 'object') return '-';
     const low = Number(band.low);
     const high = Number(band.high);
-    const unit = String(band.unit ?? '').trim();
+    const unit = String(band.unit ?? waistMetric.unit ?? '').trim();
     if (!Number.isFinite(low) || !Number.isFinite(high)) return '-';
     const range = `${toCompactNumberText(low)}-${toCompactNumberText(high)}`;
     const normalizedUnit = /^(in|inch|inches)$/i.test(unit) ? '(in)' : unit;
@@ -477,14 +490,14 @@ const HealthScanIndexPage = ({ onBack, initialTab = 0 }) => {
   })();
 
   const waistDisplayText = (() => {
-    const w = Number(fitness?.waist);
-    const unit = String(fitness?.ideal_waist?.unit ?? '').trim();
-    if (!Number.isFinite(w)) return '-';
-    return unit ? `${toCompactNumberText(w)} ${unit}` : toCompactNumberText(w);
+    if (!Number.isFinite(waistMetric.value)) return '-';
+    const unit = waistMetric.unit;
+    const valueText = toCompactNumberText(waistMetric.value);
+    return unit ? `${valueText} ${unit}` : valueText;
   })();
 
   const fitnessBpStatus = getFitnessBloodPressureStatus(fitness);
-  const fitnessWaistStatus = getFitnessIdealBandStatus(fitness?.waist, fitness?.ideal_waist);
+  const fitnessWaistStatus = getFitnessIdealBandStatus(waistMetric.value, fitness?.ideal_waist);
 
   const bmrInterpretation = {
     ...buildBmrInterpretation({
@@ -653,28 +666,28 @@ const HealthScanIndexPage = ({ onBack, initialTab = 0 }) => {
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--healthy" />
                   <span className="health-scan-page__legend-text">
                     <span>Optimal Score</span>
-                    <span className="health-scan-page__legend-range">(100-75)</span>
+                    <span className="health-scan-page__legend-range">(75-100)</span>
                   </span>
                 </div>
                 <div className="health-scan-page__legend-item">
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--increased" />
                   <span className="health-scan-page__legend-text">
                     <span>Stable Score</span>
-                    <span className="health-scan-page__legend-range">(74-50)</span>
+                    <span className="health-scan-page__legend-range">(50-74)</span>
                   </span>
                 </div>
                 <div className="health-scan-page__legend-item">
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--high" />
                   <span className="health-scan-page__legend-text">
                     <span>Vulnerable Score</span>
-                    <span className="health-scan-page__legend-range">(49-25)</span>
+                    <span className="health-scan-page__legend-range">(25-49)</span>
                   </span>
                 </div>
                 <div className="health-scan-page__legend-item">
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--very-high" />
                   <span className="health-scan-page__legend-text">
                     <span>Critical Score</span>
-                    <span className="health-scan-page__legend-range">(24-0)</span>
+                    <span className="health-scan-page__legend-range">(0-24)</span>
                   </span>
                 </div>
               </div>
@@ -782,28 +795,28 @@ const HealthScanIndexPage = ({ onBack, initialTab = 0 }) => {
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--healthy" />
                   <span className="health-scan-page__legend-text">
                     <span>Optimal Score</span>
-                    <span className="health-scan-page__legend-range">(100-75)</span>
+                    <span className="health-scan-page__legend-range">(75-100)</span>
                   </span>
                 </div>
                 <div className="health-scan-page__legend-item">
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--increased" />
                   <span className="health-scan-page__legend-text">
                     <span>Stable Score</span>
-                    <span className="health-scan-page__legend-range">(74-50)</span>
+                    <span className="health-scan-page__legend-range">(50-74)</span>
                   </span>
                 </div>
                 <div className="health-scan-page__legend-item">
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--high" />
                   <span className="health-scan-page__legend-text">
                     <span>Vulnerable Score</span>
-                    <span className="health-scan-page__legend-range">(49-25)</span>
+                    <span className="health-scan-page__legend-range">(25-49)</span>
                   </span>
                 </div>
                 <div className="health-scan-page__legend-item">
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--very-high" />
                   <span className="health-scan-page__legend-text">
                     <span>Critical Score</span>
-                    <span className="health-scan-page__legend-range">(24-0)</span>
+                    <span className="health-scan-page__legend-range">(0-24)</span>
                   </span>
                 </div>
               </div>
@@ -945,28 +958,28 @@ const HealthScanIndexPage = ({ onBack, initialTab = 0 }) => {
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--healthy" />
                   <span className="health-scan-page__legend-text">
                     <span>Optimal Score</span>
-                    <span className="health-scan-page__legend-range">(100-75)</span>
+                    <span className="health-scan-page__legend-range">(75-100)</span>
                   </span>
                 </div>
                 <div className="health-scan-page__legend-item">
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--increased" />
                   <span className="health-scan-page__legend-text">
                     <span>Stable Score</span>
-                    <span className="health-scan-page__legend-range">(74-50)</span>
+                    <span className="health-scan-page__legend-range">(50-74)</span>
                   </span>
                 </div>
                 <div className="health-scan-page__legend-item">
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--high" />
                   <span className="health-scan-page__legend-text">
                     <span>Vulnerable Score</span>
-                    <span className="health-scan-page__legend-range">(49-25)</span>
+                    <span className="health-scan-page__legend-range">(25-49)</span>
                   </span>
                 </div>
                 <div className="health-scan-page__legend-item">
                   <span className="health-scan-page__legend-dot health-scan-page__legend-dot--very-high" />
                   <span className="health-scan-page__legend-text">
                     <span>Critical Score</span>
-                    <span className="health-scan-page__legend-range">(24-0)</span>
+                    <span className="health-scan-page__legend-range">(0-24)</span>
                   </span>
                 </div>
               </div>

@@ -13,7 +13,11 @@
 }
 
 .home-page--reassessment-banner {
-  padding-bottom: 200px;
+  padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+}
+
+.home-page--reassessment-banner-tall {
+  padding-bottom: calc(220px + env(safe-area-inset-bottom, 0px));
 }
 
 .home-page__download-overlay-backdrop {
@@ -105,7 +109,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-top: var(--app-page-pad-top);
+  padding-top: 56px;
   margin-bottom: 18px;
 }
 
@@ -283,11 +287,6 @@
   margin-top: 0;
 }
 
-/* Reserve space while FitPrint lock state is verified — avoids locked-card flash. */
-.health-parameters.health-parameters--pending {
-  min-height: 220px;
-  visibility: hidden;
-}
 
 .home-page-no-data__health-box {
   display: flex;
@@ -502,6 +501,22 @@
   padding-bottom: 100px;
 }
 
+.home-page--slot-passed::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    linear-gradient(121deg, rgba(204, 32, 59, 0.12) 0%, rgba(6, 53, 51, 0.2) 22%, rgba(0, 0, 0, 0) 42%),
+    linear-gradient(-64deg, rgba(204, 32, 59, 0.16) 1%, rgba(6, 53, 51, 0.18) 26%, rgba(7, 29, 28, 0) 41%);
+}
+
+.home-page--slot-passed > * {
+  position: relative;
+  z-index: 1;
+}
+
 .home-page--camp-scheduled-cta {
   padding-bottom: 148px;
 }
@@ -550,6 +565,42 @@
   filter: blur(10px);
   pointer-events: none;
   z-index: 0;
+}
+
+.home-page-scheduled__clock-glow--passed {
+  border-color: #f7971e;
+}
+
+.home-page-scheduled__clock-wrap--passed {
+  border: 1px solid #f7971e;
+  background: rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 4px 0 rgba(0, 0, 0, 0.25);
+}
+
+.home-page-scheduled__clock-wrap--passed.home-page-scheduled__clock-wrap--camp-hero {
+  border: 1px solid #f7971e;
+  background: rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 4px 0 rgba(0, 0, 0, 0.25);
+}
+
+.home-page-scheduled__warning-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.home-page-scheduled__warning-badge img {
+  width: 26px;
+  height: 24px;
+  display: block;
+  object-fit: contain;
 }
 
 .home-page-scheduled__clock-wrap svg,

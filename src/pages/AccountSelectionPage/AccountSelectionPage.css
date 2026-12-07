@@ -5,7 +5,7 @@
   box-sizing: border-box;
   position: relative;
   z-index: 10;
-  padding: var(--app-page-pad-top) 20px 10px;
+  padding: 75px 20px 10px;
 }
 
 .account-selection-logo-wrap {
@@ -180,7 +180,7 @@
 
 @media (max-width: 640px) {
   .account-selection-page {
-    padding: var(--app-page-pad-top) 0 10px;
+    padding: 75px 0 10px;
   }
 
   .account-selection-block {

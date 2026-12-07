@@ -91,10 +91,7 @@ export default function MetabolicAgeOrb2({ className = '', riskBand = 0 }) {
     resizeObserver?.observe(root);
 
     let pageVisible = typeof document === 'undefined' ? true : !document.hidden;
-    let scrollPaused = false;
     let animLoopActive = false;
-    let scrollResumeTimer = 0;
-    let frameSkipToggle = false;
 
     const stopAnimLoop = () => {
       if (!animLoopActive) return;
@@ -112,7 +109,7 @@ export default function MetabolicAgeOrb2({ className = '', riskBand = 0 }) {
     };
 
     const syncAnimLoop = () => {
-      if (renderProfileRef.current.visible && pageVisible && !scrollPaused) {
+      if (renderProfileRef.current.visible && pageVisible) {
         startAnimLoop();
       } else {
         stopAnimLoop();
@@ -125,41 +122,13 @@ export default function MetabolicAgeOrb2({ className = '', riskBand = 0 }) {
     };
     document.addEventListener('visibilitychange', onPageVisibilityChange);
 
-    const onScrollPause = () => {
-      scrollPaused = true;
-      syncAnimLoop();
-      if (scrollResumeTimer) {
-        window.clearTimeout(scrollResumeTimer);
-      }
-      scrollResumeTimer = window.setTimeout(() => {
-        scrollResumeTimer = 0;
-        scrollPaused = false;
-        syncAnimLoop();
-      }, 140);
-    };
-
-    const scrollRoots = [];
-    const closestScroll = root.closest('.app-scroll, .home-page');
-    if (closestScroll) {
-      scrollRoots.push(closestScroll);
-    }
-    if (typeof window !== 'undefined') {
-      scrollRoots.push(window);
-    }
-    scrollRoots.forEach((target) => {
-      target.addEventListener('scroll', onScrollPause, { passive: true });
-    });
-
     const intersectionObserver = typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver(
         (entries) => {
-          const entry = entries[0];
-          renderProfileRef.current.visible = Boolean(
-            entry?.isIntersecting && (entry.intersectionRatio ?? 0) >= 0.28,
-          );
+          renderProfileRef.current.visible = entries.some((entry) => entry.isIntersecting);
           syncAnimLoop();
         },
-        { root: null, threshold: [0, 0.28, 0.5, 0.75] },
+        { root: null, threshold: 0.05 },
       )
       : null;
     intersectionObserver?.observe(root);
@@ -541,21 +510,10 @@ export default function MetabolicAgeOrb2({ className = '', riskBand = 0 }) {
       smoothInner += (targetInner - smoothInner) * blend;
 
       const profile = renderProfileRef.current;
-      const shouldDraw = profile.visible && pageVisible && !scrollPaused;
+      const shouldDraw = profile.visible && pageVisible;
 
       if (shouldDraw) {
-        const avgHint = frameDurations.length >= 8
-          ? frameDurations.reduce((sum, value) => sum + value, 0) / frameDurations.length
-          : 0;
-        let skipThisFrame = false;
-        if (avgHint > 0.02) {
-          frameSkipToggle = !frameSkipToggle;
-          skipThisFrame = frameSkipToggle;
-        }
-
-        if (!skipThisFrame) {
-          draw(smoothOuter, smoothInner);
-        }
+        draw(smoothOuter, smoothInner);
 
         frameDurations.push(dtSec);
         if (frameDurations.length > 24) {
@@ -566,8 +524,8 @@ export default function MetabolicAgeOrb2({ className = '', riskBand = 0 }) {
           const avgFrame = frameDurations.reduce((sum, value) => sum + value, 0) / frameDurations.length;
           const prevPerf = profile.perfScale;
 
-          if (avgFrame > 0.024 && profile.perfScale > 0.78) {
-            profile.perfScale = Math.max(0.78, profile.perfScale * 0.92);
+          if (avgFrame > 0.024 && profile.perfScale > 0.82) {
+            profile.perfScale = Math.max(0.82, profile.perfScale * 0.94);
           } else if (avgFrame < 0.015 && profile.perfScale < 1) {
             profile.perfScale = Math.min(1, profile.perfScale * 1.03);
           }
@@ -595,13 +553,6 @@ export default function MetabolicAgeOrb2({ className = '', riskBand = 0 }) {
         cancelAnimationFrame(resizeRafId);
         resizeRafId = 0;
       }
-      if (scrollResumeTimer) {
-        window.clearTimeout(scrollResumeTimer);
-        scrollResumeTimer = 0;
-      }
-      scrollRoots.forEach((target) => {
-        target.removeEventListener('scroll', onScrollPause);
-      });
       document.removeEventListener('visibilitychange', onPageVisibilityChange);
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();

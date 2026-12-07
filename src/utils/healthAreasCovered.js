@@ -207,8 +207,6 @@ const GROUP_TITLE_KEYWORD_TO_ICON_KEY = [
   ['cbc', 'Haemotology_HAC'],
   ['vitamin', 'Vitamins_HAC'],
   ['inflammation', 'Inflammation_HAC'],
-  ['inflammatory', 'Inflammation_HAC'],
-  ['urine', 'Kidney_HAC'],
   ['immunity', 'Immunity_HAC'],
   ['hormone', 'Hormones_HAC'],
   ['prostate', 'Prostate_HAC'],

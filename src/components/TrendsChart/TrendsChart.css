@@ -45,7 +45,7 @@
 .trends-chart-section__y-labels {
   position: relative;
   flex: 0 0 auto;
-  width: 38px;
+  width: 34px;
   box-sizing: border-box;
 }
 
@@ -54,10 +54,10 @@
   right: 0;
   color: #999;
   font-family: 'DM Sans', sans-serif;
-  font-size: 9px;
+  font-size: 10px;
   font-style: normal;
   font-weight: 500;
-  line-height: 9px;
+  line-height: 10px;
   letter-spacing: -0.197px;
   white-space: nowrap;
   transform: translateY(-50%);
@@ -80,6 +80,58 @@
   display: block;
   width: 100%;
   overflow: visible;
+}
+
+.trends-chart-section__point-hit {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  z-index: 2;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.trends-chart-section__point-hit.is-active {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.trends-chart-section__tooltip {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, calc(-100% - 2px));
+  pointer-events: none;
+}
+
+.trends-chart-section__tooltip-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #111111;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.trends-chart-section__tooltip-stem {
+  width: 1px;
+  height: 10px;
+  background: #ffffff;
+  margin-top: 0;
 }
 
 .trends-chart-section__dates {

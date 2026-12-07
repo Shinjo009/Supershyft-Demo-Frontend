@@ -1,6 +1,6 @@
 .questionnaire-blank-page {
   min-height: 100vh;
-  padding: var(--app-page-pad-top) 16px 24px 16px;
+  padding: 44px 16px 24px 16px;
   box-sizing: border-box;
 }
 

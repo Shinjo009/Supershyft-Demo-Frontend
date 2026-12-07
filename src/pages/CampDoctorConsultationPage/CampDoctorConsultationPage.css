@@ -1,0 +1,875 @@
+/* Hide complimentary doctor CTA until the health questionnaire is completed. */
+body.ss-reassessment-update-open .camp-doctor-consult {
+  display: none !important;
+}
+
+.camp-doctor-reminder {
+  position: fixed;
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px) - 1px);
+  width: min(100vw, 480px);
+  height: auto;
+  min-height: 0 !important;
+  max-height: none;
+  transform: translateX(-50%);
+  z-index: 980;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 17px 24px 16px;
+  margin: 0;
+  box-sizing: border-box;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 24px 24px 0 0;
+  background:
+    linear-gradient(141.24deg, rgba(47, 210, 176, 0.2) 0%, rgba(36, 137, 246, 0.14) 99.99%),
+    rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.camp-doctor-reminder__when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding-right: 16px;
+  align-self: stretch;
+}
+
+.camp-doctor-reminder__kicker {
+  margin: 0;
+  color: #5ffa7b;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10px;
+  font-weight: 400;
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' 9;
+  line-height: 16.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.camp-doctor-reminder__clock {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 400;
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' 9;
+  white-space: nowrap;
+}
+
+.camp-doctor-reminder__clock strong {
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 30px;
+  letter-spacing: -0.75px;
+}
+
+.camp-doctor-reminder__clock span {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.3px;
+}
+
+.camp-doctor-reminder__rule {
+  align-self: center;
+  width: 0;
+  height: 48px;
+  flex-shrink: 0;
+  border-left: 1px dashed rgba(71, 85, 105, 0.7);
+}
+
+.camp-doctor-reminder__copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding-left: 12px;
+}
+
+.camp-doctor-reminder__title {
+  margin: 0;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' 14;
+  line-height: 20px;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+.camp-doctor-reminder__chevron {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  padding-left: 8px;
+}
+
+.camp-doctor-reminder:focus-visible {
+  outline: 2px solid #90df9e;
+  outline-offset: 2px;
+}
+
+.camp-doctor-consult {
+  position: fixed;
+  left: 50%;
+  right: auto;
+  top: auto;
+  /* Sit flush on NavBar2 bar (min-height 56px + safe area); 1px overlap kills subpixel gap */
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px) - 1px);
+  width: min(100vw, 480px);
+  height: auto;
+  min-height: 0 !important;
+  max-height: none;
+  transform: translateX(-50%);
+  z-index: 980;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.camp-doctor-consult__card {
+  pointer-events: auto;
+  position: relative;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 17px 24px 16px;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 24px 24px 0 0;
+  background:
+    linear-gradient(141.24deg, rgba(47, 210, 176, 0.2) 0%, rgba(36, 137, 246, 0.2) 99.99%),
+    rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
+  overflow: hidden;
+}
+
+.camp-doctor-consult__row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.camp-doctor-consult__copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.camp-doctor-consult__kicker {
+  margin: 0;
+  color: #5ffa7b;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' 9;
+  line-height: 16.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.camp-doctor-consult__title {
+  margin: 0;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' 14;
+  line-height: 24px;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+.camp-doctor-consult__error {
+  margin: 0;
+  width: 100%;
+  color: #ffb4ab;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.camp-doctor-consult__cta {
+  display: flex;
+  flex-shrink: 0;
+  height: 40px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 36px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 10px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.camp-doctor-consult__cta:focus-visible {
+  outline: 2px solid #90df9e;
+  outline-offset: 2px;
+}
+
+.camp-doctor-consult__cta:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.camp-doctor-schedule {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0 !important;
+  height: auto;
+}
+
+.camp-doctor-schedule__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+.camp-doctor-schedule__stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.camp-doctor-schedule__close {
+  pointer-events: auto;
+  margin: 0 16px 12px 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.camp-doctor-schedule__close-img {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.camp-doctor-schedule__sheet {
+  pointer-events: auto;
+  width: 100%;
+  max-height: min(631px, calc(100dvh - 80px));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 20px 20px 0;
+  border-radius: 24px 24px 0 0;
+  border: 1px solid rgba(153, 153, 153, 0.5);
+  border-bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(45px);
+  -webkit-backdrop-filter: blur(45px);
+}
+
+.camp-doctor-schedule__title {
+  margin: 0;
+  color: #fff;
+  font-family: Inter, 'DM Sans', sans-serif;
+  font-size: 17px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.camp-doctor-schedule__label {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ccc;
+  font-family: Inter, sans-serif;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.camp-doctor-schedule__label-icon {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.camp-doctor-schedule__label-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.camp-doctor-schedule__dates {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.camp-doctor-schedule__date {
+  display: flex;
+  height: 75px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+  border: 0.5px solid #4b8d83;
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+}
+
+.camp-doctor-schedule__date.is-selected {
+  background: radial-gradient(50.74% 50.76% at 50% 50%, #11795f 0%, #1c493d 100%);
+}
+
+.camp-doctor-schedule__date-day {
+  color: #9a9a9a;
+  font-family: Lato, sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.camp-doctor-schedule__date-number {
+  color: #9a9a9a;
+  font-family: Lato, sans-serif;
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.camp-doctor-schedule__date.is-selected .camp-doctor-schedule__date-day,
+.camp-doctor-schedule__date.is-selected .camp-doctor-schedule__date-number {
+  color: #fff;
+}
+
+.camp-doctor-schedule__daypart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.camp-doctor-schedule__daypart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.camp-doctor-schedule__daypart-btn {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 0.5px solid #4b8d83;
+  background: rgba(255, 255, 255, 0.05);
+  color: #9a9a9a;
+  font-family: Lato, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4.5px 17.5px;
+}
+
+.camp-doctor-schedule__daypart-btn.is-selected {
+  background: radial-gradient(ellipse at center, #11795f, #1c493d);
+  color: #fff;
+}
+
+.camp-doctor-schedule__label-icon--sun {
+  font-size: 18px;
+}
+
+.camp-doctor-cabin__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding-bottom: 8px;
+  box-sizing: border-box;
+}
+
+.camp-doctor-cabin__btn {
+  min-height: 40px;
+  height: auto;
+  max-width: 100%;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 999px;
+  border: 0.5px solid #4b8d83;
+  background: rgba(255, 255, 255, 0.05);
+  color: #9a9a9a;
+  font-family: Lato, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.camp-doctor-cabin__btn-label {
+  display: block;
+}
+
+.camp-doctor-cabin__btn-spots {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.camp-doctor-cabin__btn.is-selected {
+  background: radial-gradient(ellipse at center, #11795f, #1c493d);
+  color: #fff;
+}
+
+.camp-doctor-cabin__btn.is-selected .camp-doctor-cabin__btn-spots {
+  opacity: 0.9;
+}
+
+.camp-doctor-cabin__btn.is-disabled {
+  opacity: 0.5;
+  border-color: rgba(255, 255, 255, 0.5);
+  cursor: not-allowed;
+}
+
+.camp-doctor-schedule__time-head {
+  margin-top: 24px;
+}
+
+.camp-doctor-schedule__time-head .camp-doctor-schedule__label {
+  margin-top: 0;
+}
+
+.camp-doctor-schedule__time-note {
+  margin: 0 0 0 28px;
+  color: #ccc;
+  font-family: Lato, sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 300;
+  line-height: normal;
+}
+
+.camp-doctor-schedule__slots-wrap {
+  margin-top: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 8px;
+}
+
+.camp-doctor-schedule__slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.camp-doctor-schedule__empty {
+  margin: 0;
+  grid-column: 1 / -1;
+  color: #9a9a9a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.camp-doctor-schedule__slot {
+  display: inline-flex;
+  flex-direction: column;
+  min-height: 40px;
+  height: auto;
+  padding: 6px 10px;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  border-radius: 999px;
+  border: 0.5px solid #4b8d83;
+  background: rgba(255, 255, 255, 0.05);
+  color: #9a9a9a;
+  text-align: center;
+  font-family: Lato, sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.camp-doctor-schedule__slot-label {
+  display: block;
+}
+
+.camp-doctor-schedule__slot-spots {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.camp-doctor-schedule__slot.is-selected {
+  background: radial-gradient(50.74% 50.76% at 50% 50%, #11795f 0%, #1c493d 100%);
+  color: #fff;
+}
+
+.camp-doctor-schedule__slot.is-selected .camp-doctor-schedule__slot-spots {
+  opacity: 0.9;
+}
+
+.camp-doctor-schedule__footer {
+  flex-shrink: 0;
+  display: flex;
+  width: calc(100% + 40px);
+  margin-left: -20px;
+  padding: 20px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.camp-doctor-schedule__footer-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.camp-doctor-schedule__footer-label {
+  margin: 0;
+  color: #9a9a9a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.camp-doctor-schedule__footer-value {
+  margin: 0;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.camp-doctor-schedule__error {
+  margin: 6px 0 0;
+  color: #ffb4ab;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.camp-doctor-schedule__confirm {
+  display: flex;
+  width: 150px;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 36px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 10px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Sora, sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.28px;
+  cursor: pointer;
+}
+
+.camp-doctor-schedule__sheet.is-confirmed {
+  max-height: none;
+  padding: 24px 20px;
+  gap: 36px;
+  align-items: center;
+}
+
+.camp-doctor-confirm {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 36px;
+}
+
+.camp-doctor-confirm__hero {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.camp-doctor-confirm__check {
+  display: flex;
+  width: 54px;
+  height: 54px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 100px;
+  border: 1px solid #90df9e;
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 10px 0 #90df9e;
+  overflow: hidden;
+}
+
+.camp-doctor-confirm__check-img {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.camp-doctor-confirm__title {
+  margin: 12px 0 0;
+  width: 100%;
+  color: #90df9e;
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.camp-doctor-confirm__lede {
+  margin: 0;
+  width: 100%;
+  padding: 0 16px;
+  box-sizing: border-box;
+  color: #9a9a9a;
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 15px;
+}
+
+.camp-doctor-confirm__details {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.camp-doctor-confirm__meta {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.camp-doctor-confirm__meta-card {
+  flex: 1 0 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+  box-sizing: border-box;
+}
+
+.camp-doctor-confirm__meta-icon {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  margin-bottom: 8px;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.camp-doctor-confirm__meta-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.camp-doctor-confirm__meta-label {
+  margin: 0;
+  color: #bbcabf;
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.camp-doctor-confirm__meta-value {
+  margin: 0;
+  color: #e5e2e1;
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.camp-doctor-confirm__banner {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(159deg, rgba(124, 58, 237, 0.21) 0%, rgba(47, 210, 176, 0.3) 100%);
+  backdrop-filter: blur(50px);
+  -webkit-backdrop-filter: blur(50px);
+  box-sizing: border-box;
+}
+
+.camp-doctor-confirm__banner-icon {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.camp-doctor-confirm__banner-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.camp-doctor-confirm__banner-text {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.camp-doctor-confirm__cta {
+  display: flex;
+  width: 100%;
+  max-width: 320px;
+  height: 40px;
+  padding: 10px 24px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 36px;
+  border: 1px solid #969696;
+  background: linear-gradient(90deg, #296359 0%, #41ab99 100%);
+  box-shadow: 0 12px 10px 0 rgba(255, 255, 255, 0.15);
+  color: #fff;
+  text-align: center;
+  font-family: Sora, sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0.28px;
+  cursor: pointer;
+}
+

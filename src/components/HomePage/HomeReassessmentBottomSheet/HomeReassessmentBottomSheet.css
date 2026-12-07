@@ -3,30 +3,101 @@
   left: 0;
   right: 0;
   bottom: 0;
-  /* Sit behind the navbar (z-index 1000); content is lifted with bottom padding. */
+  /* Under navbar (1000) inside .app-scroll. */
   z-index: 999;
   display: flex;
-  padding: 16px 24px calc(65px + 16px);
+  padding: 16px 24px calc(65px + 16px + env(safe-area-inset-bottom, 0px));
   flex-direction: column;
   align-items: center;
   gap: 12px;
   border-radius: 24px 24px 0 0;
   border-top: 1px solid rgba(255, 255, 255, 0.5);
-  background: linear-gradient(118deg, rgba(124, 58, 237, 0.14) 0.01%, rgba(47, 210, 176, 0.2) 99.99%), rgba(0, 0, 0, 0.7);
+  background:
+    linear-gradient(135deg, rgba(124, 58, 237, 0.14) 0%, rgba(47, 210, 176, 0.2) 100%),
+    rgba(0, 0, 0, 0.7);
   backdrop-filter: blur(25px);
   -webkit-backdrop-filter: blur(25px);
   box-sizing: border-box;
 }
 
-.home-reassessment-sheet--expanded {
-  min-height: 0;
+.home-reassessment-sheet__blood-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.home-reassessment-sheet__blood-main {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-reassessment-sheet__vial {
+  display: flex;
+  flex-shrink: 0;
+  padding: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.home-reassessment-sheet__blood-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.home-reassessment-sheet__blood-title {
+  margin: 0;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.home-reassessment-sheet__blood-date {
+  margin: 0;
+  color: #90df9e;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.home-reassessment-sheet__view-details {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #9a9a9a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: normal;
+  cursor: pointer;
+}
+
+.home-reassessment-sheet__view-details:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.45);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .home-reassessment-sheet__actions {
   display: flex;
   width: 100%;
   align-items: stretch;
-  gap: 12px;
+  gap: 6px;
 }
 
 .home-reassessment-sheet__update-btn {
@@ -37,9 +108,9 @@
   gap: 8px;
   flex: 1 0 0;
   border-radius: 12px;
-  border: 1px solid rgba(218, 193, 90, 0.3);
-  background: rgba(218, 193, 90, 0.15);
-  color: #dac15a;
+  border: 1px solid rgba(163, 132, 255, 0.3);
+  background: rgba(163, 132, 255, 0.1);
+  color: #a384ff;
   text-align: center;
   font-family: 'DM Sans', sans-serif;
   font-size: 14px;
@@ -50,7 +121,7 @@
 }
 
 .home-reassessment-sheet__update-btn:focus-visible {
-  outline: 2px solid rgba(218, 193, 90, 0.65);
+  outline: 2px solid rgba(163, 132, 255, 0.65);
   outline-offset: 2px;
 }
 

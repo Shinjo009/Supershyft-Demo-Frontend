@@ -16,22 +16,12 @@ export const getMyPreferences = () =>
 export const updateMyPreferences = (preferences) =>
   authorizedUsersRequest('/users/me/preferences', 'PUT', preferences).then((response) => response?.data || response);
 
-export const buildSuperclubPreferencesPayload = (sportsPlaylists, existingPreferences = {}) => {
-  const existing = existingPreferences && typeof existingPreferences === 'object'
-    ? existingPreferences
-    : {};
+export const buildSuperclubPreferencesPayload = (sportsPlaylists) => {
   const sports = sportsPlaylists && typeof sportsPlaylists === 'object'
     ? sportsPlaylists
     : {};
 
   return {
-    push_enabled: existing.push_enabled ?? true,
-    email_enabled: existing.email_enabled ?? true,
-    sms_enabled: existing.sms_enabled ?? false,
-    access_to_files: existing.access_to_files ?? true,
-    store_downloaded_files: existing.store_downloaded_files ?? true,
-    diet_preference: typeof existing.diet_preference === 'string' ? existing.diet_preference : '',
-    allergies: Array.isArray(existing.allergies) ? existing.allergies : [],
     sports_playlists: {
       sportIds: Array.isArray(sports.sportIds) ? sports.sportIds : [],
       otherSelected: Boolean(sports.otherSelected),
@@ -41,9 +31,38 @@ export const buildSuperclubPreferencesPayload = (sportsPlaylists, existingPrefer
 };
 
 export const saveSuperclubMcqPreferences = async (sportsPlaylists) => {
-  const existing = await getMyPreferences().catch(() => ({}));
-  const payload = buildSuperclubPreferencesPayload(sportsPlaylists, existing);
+  const payload = buildSuperclubPreferencesPayload(sportsPlaylists);
   return updateMyPreferences(payload);
+};
+
+export const submitExperienceReview = async ({
+  userId,
+  overallMood,
+  categoryRatings,
+  improvementTags = [],
+  comments = '',
+}) => {
+  const parsedUserId = Number(userId || 0);
+
+  if (!Number.isFinite(parsedUserId) || parsedUserId <= 0) {
+    throw new Error('Unable to submit review. Please sign in again and try.');
+  }
+
+  if (!overallMood) {
+    throw new Error('Please select your overall experience.');
+  }
+
+  const response = await authorizedUsersRequest('/experience-reviews', 'POST', {
+    user_id: parsedUserId,
+    overall_mood: overallMood,
+    blood_collection_rating: Number(categoryRatings?.blood_collection || 0),
+    bio_ai_reports_rating: Number(categoryRatings?.bio_ai_reports || 0),
+    consultations_rating: Number(categoryRatings?.consultations || 0),
+    improvement_tags: Array.isArray(improvementTags) ? improvementTags : [],
+    comments: String(comments || '').trim(),
+  });
+
+  return response?.data || response;
 };
 
 export const submitSupportTicket = ({ user_id, query_text }) => {
@@ -196,6 +215,77 @@ export const updateMySubProfile = async (userId, payload) => {
 export const unlinkMyProfile = (payload = {}) => {
   const safePayload = payload && typeof payload === 'object' ? payload : {};
   return authorizedUsersRequest('/users/me/unlink', 'POST', safePayload);
+};
+
+const fetchPagedUserCollection = async (path, { status, page = 1, limit = 20 } = {}) => {
+  const first = await authorizedRequest(path, {
+    method: 'GET',
+    query: {
+      page,
+      limit,
+      ...(status ? { status } : {}),
+    },
+  });
+  const data = Array.isArray(first?.data) ? [...first.data] : [];
+  const total = Number(first?.meta?.total);
+  const pageSize = Number(first?.meta?.limit) || limit;
+
+  if (Number.isFinite(total) && data.length < total) {
+    const pages = Math.min(Math.ceil(total / pageSize), 10);
+    for (let nextPage = page + 1; nextPage <= pages; nextPage += 1) {
+      const next = await authorizedRequest(path, {
+        method: 'GET',
+        query: {
+          page: nextPage,
+          limit: pageSize,
+          ...(status ? { status } : {}),
+        },
+      });
+      if (Array.isArray(next?.data)) {
+        data.push(...next.data);
+      }
+    }
+  }
+
+  return {
+    data,
+    meta: first?.meta ?? null,
+  };
+};
+
+/** Booked appointments (blood tests + consultations). GET /users/me/appointments */
+export const getMyAppointments = async ({ status, page = 1, limit = 20 } = {}) => (
+  fetchPagedUserCollection('/users/me/appointments', { status, page, limit })
+);
+
+/** Booked consultations for the signed-in user. GET /users/me/consultations */
+export const getMyConsultations = async () => {
+  const limit = 20;
+  const first = await authorizedRequest('/users/me/consultations', {
+    method: 'GET',
+    query: { page: 1, limit },
+  });
+  const data = Array.isArray(first?.data) ? [...first.data] : [];
+  const total = Number(first?.meta?.total);
+  const pageSize = Number(first?.meta?.limit) || limit;
+
+  if (Number.isFinite(total) && data.length < total) {
+    const pages = Math.min(Math.ceil(total / pageSize), 10);
+    for (let page = 2; page <= pages; page += 1) {
+      const next = await authorizedRequest('/users/me/consultations', {
+        method: 'GET',
+        query: { page, limit: pageSize },
+      });
+      if (Array.isArray(next?.data)) {
+        data.push(...next.data);
+      }
+    }
+  }
+
+  return {
+    data,
+    meta: first?.meta ?? null,
+  };
 };
 
 /** Upcoming health camp / collection slot; includes B2B vs B2C on engagement. */

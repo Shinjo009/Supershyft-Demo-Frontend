@@ -1,27 +1,22 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './QuestionnaireNullCatchupPage.css';
 import {
-  EmbeddedAnthropometryPage,
-  EmbeddedAnthropometryFollowupPage,
-  EmbeddedFamilyHistoryPage,
-  EmbeddedLifestyleHabitsPage,
-  EmbeddedNutritionLogPage,
-  EmbeddedVitalsPage,
   buildAnthropometryInitialValuesFromResponses,
   buildAnthropometryResponses,
-  buildNutritionLogResponsesForSave,
-  buildResponsesFromSelections,
+  coerceResponsesToOptionKeys,
   buildSelectionStateFromResponses,
   buildVitalsInitialValuesFromResponses,
   buildVitalsResponses,
   findMappedOtherTextQuestion,
   isLikelyOtherTextQuestion,
-  normalizeStoredVitalReading,
-  toNutritionApiCards,
   toFamilyApiCards,
   findFamilyHistoryCardKeys,
   isNoneOptionLabel,
 } from '../HealthAssessmentPage/HealthAssessmentPage';
+import HealthAssessmentScenario2Category from '../HealthAssessmentPage/HealthAssessmentScenario2Category';
+import { PageBackdrop } from '../../newDesQues/components/PageBackdrop';
+import { AnthropometryStep } from '../../newDesQues/components/anthropometry/AnthropometryStep';
+import backgroundAssessmentSvg from '../../newDesQues/assets/Background.svg';
 import { getMyProfileCached } from '../../services/profileService';
 import {
   computeQuestionsWithVisibility,
@@ -230,18 +225,10 @@ const expandCatchupQuestionsForCardBundles = (fullQs, rawResponses, unfilledPred
   return ordered.length > 0 ? ordered : list;
 };
 
-/** Vitals: unfilled-only (no other-text card pipeline). Falls back to full list if none. */
-const questionsNullOnlyOrAll = (allQuestions, rawResponses) => {
-  const list = Array.isArray(allQuestions) ? allQuestions : [];
-  const filtered = list.filter((q) => questionIsUnfilled(q, rawResponses));
-  return filtered.length > 0 ? filtered : list;
-};
-
 const isAnthropometryFollowupQuestion = (question) => {
   const k = String(question?.question_key || '').toLowerCase();
   const t = String(question?.question_text || '').toLowerCase();
-  return k.includes('hip') || k.includes('body_fat') || k.includes('fat_percent')
-    || t.includes('hip size') || t.includes('body fat') || t.includes('body-fat');
+  return k.includes('hip') || t.includes('hip size');
 };
 
 const anthropometryFollowupHasUnfilled = (questions, rawResponses) => (
@@ -299,26 +286,33 @@ const familyVisibleCardCount = (catchupQuestionSubset, selections) => {
   return cards.filter((c) => c.key !== medicationKey).length;
 };
 
-const routesWithAnyUnfilled = (categories, questionsByRoute, responsesByCategoryId) => (
+const routesWithAnyUnfilled = (
+  categories,
+  questionsByRoute,
+  responsesByCategoryId,
+  contextQuestionsByRoute = questionsByRoute,
+) => (
   SWIPE_ROUTE_ORDER.filter((routeId) => {
     if (!hasCategoriesForRoute(categories, routeId)) {
       return false;
     }
     const qs = questionsByRoute[routeId] || [];
+    const contextQs = contextQuestionsByRoute[routeId] || qs;
     const raw = mergeResponsesForRoute(categories, responsesByCategoryId, routeId);
     if (routeId === 'family-history') {
-      return qs.some((q) => familyQuestionBlocksCatchup(qs, raw, q));
+      return qs.some((q) => familyQuestionBlocksCatchup(contextQs, raw, q));
     }
     return qs.some((q) => questionIsUnfilled(q, raw));
   })
 );
 
 /**
- * FitPrint gap flow: complete missing questionnaire answers on the latest Basic/Pro assessment.
+ * Health Span Index / FitPrint gap flow: remaining questions come from
+ * GET /questionnaire/{id}/category/{cid}?question=unanswered.
  * Anthropometry first (primary then follow-up when needed), then remaining categories in order
- * (family → lifestyle → nutrition → vitals). Each swipe section snapshots unanswered questions once
- * when you land on it (order preserved, deck does not shrink while answering). Responses are saved
- * only when you tap Done on that section (no draft PUTs while swiping between cards).
+ * (family â†’ lifestyle â†’ nutrition â†’ vitals). Each swipe section lists the unanswered questions
+ * returned by that API (order preserved, deck does not shrink while answering). Responses are saved
+ * only when you tap Done on that section. Final Continue/submit calls POST /assessments/{id}/submit.
  */
 const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) => {
   const instanceId = Number(assessmentInstanceId);
@@ -330,13 +324,14 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
   const finalizeInFlightRef = useRef(false);
   const [categories, setCategories] = useState([]);
   const [questionsByCategoryId, setQuestionsByCategoryId] = useState({});
+  const [contextQuestionsByCategoryId, setContextQuestionsByCategoryId] = useState({});
   const [responsesByCategoryId, setResponsesByCategoryId] = useState({});
   const responsesMapRef = useRef({});
 
   const [anthroPhase, setAnthroPhase] = useState(null);
   const [anthroPrimaryValues, setAnthroPrimaryValues] = useState({});
   const [anthroFollowupValues, setAnthroFollowupValues] = useState({});
-  const [showAnthroFollowup, setShowAnthroFollowup] = useState(false);
+  const [, setShowAnthroFollowup] = useState(false);
 
   const [swipeRoutes, setSwipeRoutes] = useState([]);
   /** route -> frozen embed payload for this visit (questions + initial UI state at entry). */
@@ -364,6 +359,12 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
   const questionsByRoute = useMemo(
     () => buildQuestionsByRoute(categories, questionsByCategoryId),
     [categories, questionsByCategoryId],
+  );
+
+  /** Answered + unanswered definitions â€” used for visibility / family skip, not for the listed deck. */
+  const contextQuestionsByRoute = useMemo(
+    () => buildQuestionsByRoute(categories, contextQuestionsByCategoryId),
+    [categories, contextQuestionsByCategoryId],
   );
 
   const anthroQuestions = useMemo(
@@ -395,9 +396,14 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
       return fromCategory > 0 ? fromCategory : instanceId;
     };
 
-    const routeQuestions = questionsByRoute[routeId] || [];
+    // Prefer full context defs (answered + unanswered) so option_value keys are available to remap labels.
+    const routeQuestions = [
+      ...(contextQuestionsByRoute[routeId] || []),
+      ...(questionsByRoute[routeId] || []),
+    ];
+    const keyedIncoming = coerceResponsesToOptionKeys(routeQuestions, incoming);
     const partition = new Map();
-    incoming.forEach((row) => {
+    keyedIncoming.forEach((row) => {
       const qid = Number(row?.question_id || row?.questionId || 0);
       if (qid <= 0) {
         return;
@@ -415,7 +421,7 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
 
     let nextMap = { ...responsesMapRef.current };
 
-    if (incoming.length === 0) {
+    if (keyedIncoming.length === 0) {
       return nextMap;
     }
 
@@ -423,20 +429,23 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
       for (const [catIdNum, rows] of partition) {
         const cid = String(catIdNum);
         const prev = nextMap[cid] || [];
-        const merged = mergeResponsesByQuestionId(prev, rows);
+        const remappedPrev = coerceResponsesToOptionKeys(routeQuestions, prev);
+        const merged = mergeResponsesByQuestionId(remappedPrev, rows);
         if (rows.length > 0) {
           const targetInstanceId = resolveInstanceIdForCategoryId(catIdNum);
-          await submitQuestionnaireResponses(targetInstanceId, catIdNum, merged);
+          // Only PUT this Done action's answers (already remapped to option keys).
+          await submitQuestionnaireResponses(targetInstanceId, catIdNum, rows);
         }
         nextMap = { ...nextMap, [cid]: merged };
       }
     } else if (fallbackCat) {
       const cid = String(fallbackCat.category_id || '');
       const prev = nextMap[cid] || [];
-      const merged = mergeResponsesByQuestionId(prev, incoming);
+      const remappedPrev = coerceResponsesToOptionKeys(routeQuestions, prev);
+      const merged = mergeResponsesByQuestionId(remappedPrev, keyedIncoming);
       const fallbackCategoryId = Number(fallbackCat.category_id);
       const targetInstanceId = resolveInstanceIdForCategoryId(fallbackCategoryId);
-      await submitQuestionnaireResponses(targetInstanceId, fallbackCategoryId, merged);
+      await submitQuestionnaireResponses(targetInstanceId, fallbackCategoryId, keyedIncoming);
       nextMap = { ...nextMap, [cid]: merged };
     } else {
       return responsesMapRef.current;
@@ -451,14 +460,15 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
       markNutritionLogQuestionnaireDraftKnown(true);
     }
     return nextMap;
-  }, [categories, instanceId, questionsByRoute]);
+  }, [categories, instanceId, questionsByRoute, contextQuestionsByRoute]);
 
   const recomputeSwipeFromMap = useCallback((responsesMap) => {
     const qRoute = buildQuestionsByRoute(categories, questionsByCategoryId);
-    const next = routesWithAnyUnfilled(categories, qRoute, responsesMap);
+    const contextRoute = buildQuestionsByRoute(categories, contextQuestionsByCategoryId);
+    const next = routesWithAnyUnfilled(categories, qRoute, responsesMap, contextRoute);
     setSwipeRoutes(next);
     return next;
-  }, [categories, questionsByCategoryId]);
+  }, [categories, questionsByCategoryId, contextQuestionsByCategoryId]);
 
   const finalizeAndExit = useCallback(async () => {
     if (finalizeInFlightRef.current) {
@@ -537,13 +547,14 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
       return;
     }
     const qs = questionsByRoute['family-history'] || [];
+    const contextQs = contextQuestionsByRoute['family-history'] || qs;
     const raw = mergeResponsesForRoute(categories, responsesMapRef.current, 'family-history');
     const nullQs = expandCatchupQuestionsForCardBundles(
       qs,
       raw,
-      (q, list, r) => familyQuestionBlocksCatchup(list, r, q),
+      (q, _list, r) => familyQuestionBlocksCatchup(contextQs, r, q),
     );
-    const initialSelections = buildSelectionStateFromResponses(qs, raw);
+    const initialSelections = buildSelectionStateFromResponses(contextQs, raw);
     if (familyVisibleCardCount(nullQs, initialSelections) > 0) {
       return;
     }
@@ -554,9 +565,20 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
     if (nextRoutes.length === 0) {
       finishAll();
     }
-  }, [loadState, swipeRoutes, categories, questionsByRoute, responsesByCategoryId, finishAll]);
+  }, [
+    loadState,
+    swipeRoutes,
+    categories,
+    questionsByRoute,
+    contextQuestionsByRoute,
+    responsesByCategoryId,
+    finishAll,
+  ]);
 
-  /** Snapshot unanswered questions once per route visit so the deck stays stable until Done (no live refilter). */
+  /**
+   * Snapshot API unanswered questions once per route visit so the deck stays stable until Done.
+   * `questionsByRoute` is already filtered via `?question=unanswered`.
+   */
   useLayoutEffect(() => {
     if (loadState !== 'ready') {
       return;
@@ -575,21 +597,21 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
       const qs = route === 'vitals'
         ? (questionsByRoute.vitals || [])
         : (questionsByRoute[route] || []);
+      const contextQs = contextQuestionsByRoute[route] || qs;
       const raw = mergeResponsesForRoute(categories, responsesMapRef.current, route);
-      const selectionsForVisibility = buildSelectionStateFromResponses(qs, raw);
+      const selectionsForVisibility = buildSelectionStateFromResponses(contextQs, raw);
       const visibleQs = computeQuestionsWithVisibility(qs, {
         selections: selectionsForVisibility,
         preferences: questionnairePreferences,
       }).filter((q) => q.is_visible !== false);
 
       if (route === 'vitals') {
-        const questions = questionsNullOnlyOrAll(visibleQs, raw);
-        const vitalsInitial = buildVitalsInitialValuesFromResponses(qs, raw);
+        const vitalsInitial = buildVitalsInitialValuesFromResponses(contextQs, raw);
         return {
           ...prev,
           [route]: {
             kind: 'vitals',
-            questions,
+            questions: visibleQs,
             initialValues: {
               systolic: vitalsInitial.systolic,
               diastolic: vitalsInitial.diastolic,
@@ -598,17 +620,25 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
         };
       }
 
+      // Keep Other-text partners when the API returns the parent but not the free-text row.
       const unfilledPred = route === 'family-history'
-        ? (q, list, r) => familyQuestionBlocksCatchup(list, r, q)
+        ? (q, _list, r) => familyQuestionBlocksCatchup(contextQs, r, q)
         : (q, _list, r) => questionIsUnfilled(q, r);
       const questions = expandCatchupQuestionsForCardBundles(visibleQs, raw, unfilledPred);
-      const initialSelections = buildSelectionStateFromResponses(visibleQs, raw);
+      const initialSelections = buildSelectionStateFromResponses(contextQs, raw);
       return {
         ...prev,
         [route]: { kind: 'cards', questions, initialSelections },
       };
     });
-  }, [loadState, swipeRoutes, categories, questionsByRoute, questionnairePreferences]);
+  }, [
+    loadState,
+    swipeRoutes,
+    categories,
+    questionsByRoute,
+    contextQuestionsByRoute,
+    questionnairePreferences,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -617,25 +647,31 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
       setLoadError(null);
       setCatchupRouteSnapshots({});
       try {
-        const ctx = await loadQuestionnaireContextForAssessmentInstance(instanceId);
+        const ctx = await loadQuestionnaireContextForAssessmentInstance(instanceId, {
+          question: 'unanswered',
+        });
         if (cancelled) {
           return;
         }
         const cats = ctx?.categories || [];
         const qBy = ctx?.questionsByCategoryId || {};
+        const contextBy = ctx?.contextQuestionsByCategoryId || qBy;
         const rBy = { ...(ctx?.responsesByCategoryId || {}) };
         setCategories(cats);
         setQuestionsByCategoryId(qBy);
+        setContextQuestionsByCategoryId(contextBy);
         setResponsesByCategoryId(rBy);
         responsesMapRef.current = rBy;
 
         const qRoute = buildQuestionsByRoute(cats, qBy);
+        const contextRoute = buildQuestionsByRoute(cats, contextBy);
         const anthQ = qRoute['anthropometry'] || [];
+        const anthContext = contextRoute['anthropometry'] || anthQ;
         const anthRaw = mergeResponsesForRoute(cats, rBy, 'anthropometry');
 
         const primaryOpen = anthropometryPrimaryHasUnfilled(anthQ, anthRaw);
         const followOpen = anthropometryFollowupHasUnfilled(anthQ, anthRaw);
-        const init = buildAnthropometryInitialValuesFromResponses(anthQ, anthRaw);
+        const init = buildAnthropometryInitialValuesFromResponses(anthContext, anthRaw);
 
         if (primaryOpen) {
           setAnthroPrimaryValues(init.primary || {});
@@ -654,6 +690,7 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
         if (evaluateFitprintCatchupLoadedContext({
           categories: cats,
           questionsByCategoryId: qBy,
+          contextQuestionsByCategoryId: contextBy,
           responsesByCategoryId: rBy,
         })) {
           if (!cancelled) {
@@ -680,7 +717,7 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
           return;
         }
 
-        const swipe = routesWithAnyUnfilled(cats, qRoute, rBy);
+        const swipe = routesWithAnyUnfilled(cats, qRoute, rBy, contextRoute);
         setSwipeRoutes(swipe);
 
         setLoadState('ready');
@@ -702,7 +739,7 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
         <h1 className="questionnaire-null-catchup__brand">{FITPRINT_CATCHUP_HEADING}</h1>
         {loadState === 'loading' || isFinalizing ? (
           <p className="questionnaire-null-catchup__text">
-            {isFinalizing ? 'Submitting questionnaire…' : 'Loading questionnaire…'}
+            {isFinalizing ? 'Submitting questionnaireâ€¦' : 'Loading questionnaireâ€¦'}
           </p>
         ) : (
           <>
@@ -716,61 +753,49 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
     );
   }
 
-  if (anthroPhase === 'primary') {
-    return (
-      <EmbeddedAnthropometryPage
-        questions={anthroQuestions}
-        initialValues={anthroPrimaryValues}
-        categoryHeading={FITPRINT_CATCHUP_HEADING}
-        onBack={onBack}
-        onContinue={(values) => {
-          setAnthroPrimaryValues(values || {});
-          const raw = mergeResponsesForRoute(categories, responsesMapRef.current, 'anthropometry');
-          if (anthropometryFollowupHasUnfilled(anthroQuestions, raw)) {
-            setShowAnthroFollowup(true);
-            setAnthroPhase('followup_after_primary');
-          } else {
-            void saveAnthropometryAndContinue(values || {}, anthroFollowupValues);
-          }
-        }}
-      />
-    );
-  }
 
-  if (anthroPhase === 'followup_after_primary' && showAnthroFollowup) {
+  if (anthroPhase === 'primary' || anthroPhase === 'followup_after_primary' || anthroPhase === 'followup_only') {
+    const startAtHip = anthroPhase === 'followup_only';
     return (
-      <EmbeddedAnthropometryFollowupPage
-        questions={anthroQuestions}
-        initialValues={anthroFollowupValues}
-        categoryHeading={FITPRINT_CATCHUP_HEADING}
-        onBack={() => {
-          setShowAnthroFollowup(false);
-          setAnthroPhase('primary');
-        }}
-        onDone={(followupVals) => {
-          setAnthroFollowupValues(followupVals || {});
-          void saveAnthropometryAndContinue(anthroPrimaryValues, followupVals || {});
-        }}
-      />
-    );
-  }
-
-  if (anthroPhase === 'followup_only' && showAnthroFollowup) {
-    return (
-      <EmbeddedAnthropometryFollowupPage
-        questions={anthroQuestions}
-        initialValues={anthroFollowupValues}
-        categoryHeading={FITPRINT_CATCHUP_HEADING}
-        onBack={onBack}
-        onDone={(followupVals) => {
-          setAnthroFollowupValues(followupVals || {});
-          void saveAnthropometryAndContinue(anthroPrimaryValues, followupVals || {});
-        }}
-      />
+      <PageBackdrop mobileBackgroundSrc={backgroundAssessmentSvg}>
+        <AnthropometryStep
+          title={FITPRINT_CATCHUP_HEADING}
+          questions={anthroQuestions}
+          initialPrimary={anthroPrimaryValues}
+          initialFollowup={anthroFollowupValues}
+          initialIndex={startAtHip ? 3 : 0}
+          onBack={() => {
+            if (anthroPhase === 'followup_after_primary') {
+              setShowAnthroFollowup(false);
+              setAnthroPhase('primary');
+              return;
+            }
+            onBack?.();
+          }}
+          onComplete={({ primary, followup }) => {
+            setAnthroPrimaryValues(primary || {});
+            setAnthroFollowupValues(followup || {});
+            void saveAnthropometryAndContinue(primary || {}, followup || {});
+          }}
+        />
+      </PageBackdrop>
     );
   }
 
   const currentSwipeRoute = swipeRoutes[0] || null;
+  const swipeCategory = currentSwipeRoute
+    ? (Array.isArray(categories) ? categories : []).find((cat) => mapCategoryToRouteId(cat) === currentSwipeRoute)
+    : null;
+  const swipeCategoryId = Number(swipeCategory?.category_id || 0);
+  const swipeAssessmentInstanceId = Number(
+    swipeCategory?.assessment_instance_id
+    || swipeCategory?.assessment_id
+    || instanceId
+    || 0,
+  );
+  const swipeDraftResponses = currentSwipeRoute
+    ? mergeResponsesForRoute(categories, responsesMapRef.current, currentSwipeRoute)
+    : [];
 
   if (currentSwipeRoute === 'family-history') {
     const snap = catchupRouteSnapshots['family-history'];
@@ -782,37 +807,26 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
         </div>
       );
     }
-    const { questions: nullQs, initialSelections } = snap;
+    const { questions: nullQs } = snap;
     return (
-      <EmbeddedFamilyHistoryPage
-        questions={questionsByRoute['family-history'] || []}
-        questionnairePreferences={questionnairePreferences}
-        initialSelections={initialSelections}
-        categoryHeading={FITPRINT_CATCHUP_HEADING}
+      <HealthAssessmentScenario2Category
+        key="fitprint-family-history"
+        routeId="family-history"
+        questions={nullQs}
+        draftResponses={swipeDraftResponses}
+        assessmentInstanceId={swipeAssessmentInstanceId}
+        categoryId={swipeCategoryId}
+        headingOverride={FITPRINT_CATCHUP_HEADING}
         onBack={onBack}
-        onDone={(selections) => {
-          void (async () => {
-            try {
-              if (familyVisibleCardCount(nullQs, selections || {}) === 0) {
-                const nextRoutes = swipeRoutes[0] === 'family-history'
-                  ? swipeRoutes.slice(1)
-                  : swipeRoutes.filter((r) => r !== 'family-history');
-                setSwipeRoutes(nextRoutes);
-                if (nextRoutes.length === 0) {
-                  await finalizeAndExit();
-                }
-                return;
-              }
-              const responses = buildResponsesFromSelections(
-                questionsByRoute['family-history'] || [],
-                selections || {},
-                questionnairePreferences,
-              );
-              await handleRouteDone('family-history', responses);
-            } catch (error) {
-              reportCatchupError(error);
-            }
-          })();
+        onStepDraftSave={async (routeId, responses) => {
+          await persistCategoryResponses(routeId, responses);
+        }}
+        onStepComplete={async (routeId, responses) => {
+          try {
+            await handleRouteDone(routeId, responses);
+          } catch (error) {
+            reportCatchupError(error);
+          }
         }}
       />
     );
@@ -828,21 +842,22 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
         </div>
       );
     }
-    const { initialSelections } = snap;
+    const { questions: nullQs } = snap;
     return (
-      <EmbeddedLifestyleHabitsPage
-        questions={questionsByRoute['lifestyle-habits'] || []}
-        questionnairePreferences={questionnairePreferences}
-        initialSelections={initialSelections}
-        categoryHeading={FITPRINT_CATCHUP_HEADING}
+      <HealthAssessmentScenario2Category
+        key="fitprint-lifestyle-habits"
+        routeId="lifestyle-habits"
+        questions={nullQs}
+        draftResponses={swipeDraftResponses}
+        assessmentInstanceId={swipeAssessmentInstanceId}
+        categoryId={swipeCategoryId}
+        headingOverride={FITPRINT_CATCHUP_HEADING}
         onBack={onBack}
-        onDone={(selections) => {
-          const responses = buildResponsesFromSelections(
-            questionsByRoute['lifestyle-habits'] || [],
-            selections || {},
-            questionnairePreferences,
-          );
-          void handleRouteDone('lifestyle-habits', responses);
+        onStepDraftSave={async (routeId, responses) => {
+          await persistCategoryResponses(routeId, responses);
+        }}
+        onStepComplete={async (routeId, responses) => {
+          await handleRouteDone(routeId, responses);
         }}
       />
     );
@@ -858,28 +873,22 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
         </div>
       );
     }
-    const { initialSelections } = snap;
+    const { questions: nullQs } = snap;
     return (
-      <EmbeddedNutritionLogPage
-        questions={questionsByRoute['nutrition-log'] || []}
-        questionnairePreferences={questionnairePreferences}
-        initialSelections={initialSelections}
-        categoryHeading={FITPRINT_CATCHUP_HEADING}
+      <HealthAssessmentScenario2Category
+        key="fitprint-nutrition-log"
+        routeId="nutrition-log"
+        questions={nullQs}
+        draftResponses={swipeDraftResponses}
+        assessmentInstanceId={swipeAssessmentInstanceId}
+        categoryId={swipeCategoryId}
+        headingOverride={FITPRINT_CATCHUP_HEADING}
         onBack={onBack}
-        onDone={(selections) => {
-          const routeQs = questionsByRoute['nutrition-log'] || [];
-          const visibleQs = computeQuestionsWithVisibility(routeQs, {
-            selections: selections || {},
-            preferences: questionnairePreferences,
-          }).filter((q) => q.is_visible !== false);
-          const cardsForSave = visibleQs.length > 0 ? toNutritionApiCards(visibleQs) : [];
-          const responses = buildNutritionLogResponsesForSave(
-            routeQs,
-            selections || {},
-            cardsForSave,
-            questionnairePreferences,
-          );
-          void handleRouteDone('nutrition-log', responses);
+        onStepDraftSave={async (routeId, responses) => {
+          await persistCategoryResponses(routeId, responses);
+        }}
+        onStepComplete={async (routeId, responses) => {
+          await handleRouteDone(routeId, responses);
         }}
       />
     );
@@ -897,18 +906,19 @@ const QuestionnaireNullCatchupPage = ({ assessmentInstanceId, onBack, onDone }) 
     }
     const { questions: nullQs, initialValues: vitalsFrozenInitial } = snap;
     return (
-      <EmbeddedVitalsPage
+      <HealthAssessmentScenario2Category
+        key="fitprint-vitals"
+        routeId="vitals"
         questions={nullQs}
-        initialValues={vitalsFrozenInitial}
-        categoryHeading={FITPRINT_CATCHUP_HEADING}
+        draftResponses={swipeDraftResponses}
+        assessmentInstanceId={swipeAssessmentInstanceId}
+        categoryId={swipeCategoryId}
+        vitalsInitial={vitalsFrozenInitial}
+        buildVitalsResponses={buildVitalsResponses}
+        headingOverride={FITPRINT_CATCHUP_HEADING}
         onBack={onBack}
-        onDone={(values) => {
-          const sanitized = {
-            systolic: normalizeStoredVitalReading(values?.systolic),
-            diastolic: normalizeStoredVitalReading(values?.diastolic),
-          };
-          const responses = buildVitalsResponses(nullQs, sanitized);
-          void handleRouteDone('vitals', responses);
+        onStepComplete={async (routeId, responses) => {
+          await handleRouteDone(routeId, responses);
         }}
       />
     );

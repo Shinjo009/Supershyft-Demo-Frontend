@@ -1,5 +1,5 @@
 import React from 'react';
-import sleepCardBg from '../../images/PackagesPage/sleep-card-bg.webp';
+import sleepCardBg from '../../images/PackagesPage/sleep-card-bg.png';
 import PackageFaceCard, {
   getPackageTitle,
   getPopularGenderBadges,

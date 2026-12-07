@@ -3,18 +3,19 @@ import Header from '../../components/HomePage/Header';
 import NavBar from '../../components/NavBar';
 import './Superclub2Page.css';
 
-import imgPaddle2 from '../../images/Superclub2/Paddle 2.webp';
-import imgCycling from '../../images/Superclub2/Cycling.webp';
-import imgRunning from '../../images/Superclub2/Running.webp';
-import imgBadminton from '../../images/Superclub2/Badminton2.webp';
-import imgYoga from '../../images/Superclub2/Yoga2.webp';
-import imgPilates from '../../images/Superclub2/Pilates.webp';
-import imgGym from '../../images/Superclub2/Gym.webp';
-import imgFootball from '../../images/Superclub2/Football.webp';
-import imgCricket from '../../images/Superclub2/Cricket (1).webp';
-import imgMeditation from '../../images/Superclub2/Meditation.webp';
+import imgPaddle2 from '../../images/Superclub2/Paddle 2.svg';
+import imgCycling from '../../images/Superclub2/Cycling.svg';
+import imgRunning from '../../images/Superclub2/Running.svg';
+import imgBadminton from '../../images/Superclub2/Badminton2.svg';
+import imgYoga from '../../images/Superclub2/Yoga2.svg';
+import imgPilates from '../../images/Superclub2/Pilates.svg';
+import imgGym from '../../images/Superclub2/Gym.svg';
+import imgFootball from '../../images/Superclub2/Football.svg';
+import imgCricket from '../../images/Superclub2/Cricket (1).svg';
+import imgMeditation from '../../images/Superclub2/Meditation.svg';
 import { preloadSuperclub2TileImages } from '../../utils/superclub2ImagePreload';
-import { warmSuperclubSection } from '../../utils/routePrefetch';
+
+preloadSuperclub2TileImages();
 
 /** One duplicated slab (half of the stacked track) scrolls by in this many ms. */
 const SUPERCLUB2_MARQUEE_LOOP_MS = 14000;
@@ -48,22 +49,14 @@ const TILES = [
 function SportMasonryGrid({ slabKey }) {
   return (
     <div className="superclub2__grid">
-      {TILES.map((tile, index) => (
+      {TILES.map((tile) => (
         <article
           key={`${tile.id}-${slabKey}`}
           className={`superclub2__tile superclub2__tile--${tile.variant}`}
           style={{ gridColumn: tile.col, gridRow: tile.row }}
         >
           <div className="superclub2__tile-media">
-            <img
-              src={tile.src}
-              alt=""
-              className="superclub2__tile-img"
-              draggable={false}
-              loading="eager"
-              decoding="async"
-              fetchPriority={index < 4 ? 'high' : 'auto'}
-            />
+            <img src={tile.src} alt="" className="superclub2__tile-img" draggable={false} loading="eager" decoding="async" />
           </div>
           {tile.variant === 'gradient-bottom' ? <div className="superclub2__tile-shade superclub2__tile-shade--bottom" aria-hidden /> : null}
           {tile.variant === 'overlay' ? <div className="superclub2__tile-shade superclub2__tile-shade--flat" aria-hidden /> : null}
@@ -86,13 +79,9 @@ export default function Superclub2Page({
   onNavigateHome,
   onNavigateToDoctors,
   onNavigateToPackages,
+  onOpenCura,
   onJoinEarlyAccess,
 }) {
-  useEffect(() => {
-    void preloadSuperclub2TileImages();
-    void warmSuperclubSection();
-  }, []);
-
   useEffect(() => {
     const prevHtml = document.documentElement.style.overflow;
     const prevBody = document.body.style.overflow;
@@ -140,6 +129,7 @@ export default function Superclub2Page({
     };
 
     const frame = (t) => {
+      measureLoopPx();
       const dt = Math.min(48, Math.max(0, t - lastT));
       lastT = t;
 
@@ -213,6 +203,11 @@ export default function Superclub2Page({
     if (itemId === 'super-club') {
       return;
     }
+    if (itemId === 'cura' && onOpenCura) {
+      onOpenCura();
+      return;
+    }
+
   };
 
   return (

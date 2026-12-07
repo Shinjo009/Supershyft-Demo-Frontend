@@ -1,5 +1,5 @@
 import React from 'react';
-import bioAllergyPlusCardBg from '../../images/PackagesPage/bio-allergy-plus-card-bg.webp';
+import bioAllergyPlusCardBg from '../../images/PackagesPage/bio-allergy-plus-card-bg.png';
 import PackageFaceCard, {
   getPackageTitle,
   getPopularGenderBadges,

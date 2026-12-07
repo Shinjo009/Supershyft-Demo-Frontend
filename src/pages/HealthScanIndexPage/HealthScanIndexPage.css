@@ -34,7 +34,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding-top: var(--app-page-pad-top);
+  padding-top: 12px;
   padding-bottom: 0;
   box-sizing: border-box;
   overflow: visible;
@@ -51,7 +51,7 @@
   box-sizing: border-box;
   height: 56px;
   position: relative;
-  top: 0;
+  top: 20px;
 }
 
 .health-scan-page__back-btn {
@@ -1086,7 +1086,7 @@
 /* Responsive adjustments */
 @media (max-width: 480px) {
   .health-scan-page__content {
-    padding-top: var(--app-page-pad-top);
+    padding-top: 24px;
   }
 
   .health-scan-page__header {
@@ -1096,7 +1096,7 @@
 
   .health-scan-page__title {
     font-size: 18px;
-    margin-top: 0;
+    margin-top: 20px;
     margin-bottom: 16px;
   }
 }

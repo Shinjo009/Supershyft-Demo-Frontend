@@ -3,12 +3,30 @@ import { useState, useEffect, useRef, Suspense, lazy, useCallback, useMemo } fro
 import { flushSync } from 'react-dom';
 import SplashScreen from './pages/SplashScreen';
 import LoginPage from './pages/LoginPage';
+import { getSuperClubLikedSportIds } from './pages/SuperClubPage/superClubStorage';
+import { getSuperClubSportsByIds } from './pages/SuperClubPage/superClubSportImages';
 import {
   SUPERCLUB_PLAYLIST_FLOW_DEV_UNLOCK,
+  SUPERCLUB_V1_SCREENS_ENABLED,
 } from './utils/superclubPlaylistLock';
-import { sendOtp, resendOtp, verifyOtp, refreshToken, logout } from './services/authService';
+import { CAMP_DOCTOR_CONSULTATION_ENABLED } from './pages/CampDoctorConsultationPage/campDoctorConsultationConfig';
+import {
+  getUpcomingCampAppointment,
+  readCampAppointments,
+  reconcileCampAppointmentsWithApi,
+  saveCampAppointment,
+} from './utils/campAppointments';
+import { fetchMyConsultationAppointments } from './utils/myConsultationsAppointments';
+import ConsultationReminderBar from './pages/CampDoctorConsultationPage/ConsultationReminderBar';
+import {
+  fetchDoctorConsultationPopupEligibility,
+  hasOptedOutOfConsultationPopup,
+  optOutOfConsultationPopup,
+} from './utils/campDoctorConsultationEligibility';
+import { resendOtp, verifyOtp, refreshToken, logout } from './services/authService';
 import { createUser, getMyProfiles, saveSuperclubMcqPreferences, getMyUpcomingSlot } from './services/usersService';
 import { getMyProfile } from './services/profileService';
+import { fetchCuraMe } from './services/curaService';
 import { invalidateDiagnosticPackagesCache } from './services/diagnosticPackagesService';
 import {
   loadQuestionnaireContext,
@@ -22,6 +40,7 @@ import {
   hasFamilyHistoryQuestionnaireDraft,
   markFitprintGapQuestionnaireSubmitted,
   hasFinalizedHealthQuestionnaireForEngagement,
+  hasSubmittedHealthQuestionnaire,
   invalidateHealthQuestionnaireSubmittedCache,
 } from './services/questionnaireService';
 import { setPackageOnboardingEligible } from './utils/packageRecommendationStorage';
@@ -33,6 +52,7 @@ import {
   peekMyAssessmentsRowsCached,
   resolveEngagementIdFromAssessmentId,
 } from './services/reportService';
+import { buildHomeBloodMarkersFromBloodParametersResponse } from './components/HomePage/RiskAnalysisSection';
 import {
   saveAuthTokens,
   getRefreshToken,
@@ -40,13 +60,13 @@ import {
   extractTokensFromResponse,
 } from './utils/authStorage';
 import { SESSION_EXPIRED_EVENT, logAuthError } from './utils/sessionAuth';
+import { trackAppScreen } from './analytics/googleAnalytics';
 import AppTooltipTour from './components/AppTooltipTour/AppTooltipTour';
 import {
   prefetchNavbarRoutes,
   prefetchRouteChunk,
   prefetchSecondaryAppRouteChunks,
   prefetchLikelyNextRoutes,
-  warmSuperclubSection,
 } from './utils/routePrefetch';
 import {
   installPwaHomeBackGuard,
@@ -54,7 +74,12 @@ import {
 } from './utils/pwaHomeBackGuard';
 import {
   createEmptyPreloadedHome,
+  formatMetabolicAgeDisplay,
+  hasRenderableOverviewApiPayload,
   hasRenderableOverviewData,
+  mergeHomeOverviewSnapshots,
+  readCachedHomeOverview,
+  writeCachedHomeOverview,
   HOME_PRELOAD_COMPLETE_KEY,
 } from './utils/homeOverviewPreload';
 import {
@@ -73,33 +98,41 @@ import {
 const OTPPage = lazy(() => import('./pages/OTPPage'));
 const SignupPage = lazy(() => import('./pages/SignupPage'));
 const HomePage = lazy(() => import('./pages/HomePage'));
+// Camp Doctor consultation popup — comment this lazy import + the home render block to disable.
+const CampDoctorConsultationPage = lazy(() => import('./pages/CampDoctorConsultationPage'));
 const HealthScanIndexPage = lazy(() => import('./pages/HealthScanIndexPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const AllAppointmentsPage = lazy(() => import('./pages/AllAppointmentsPage'));
-const ScheduledDesignPreviewPage = lazy(() => import('./pages/ScheduledDesignPreviewPage'));
+const AppointmentDetailsPage = lazy(() => import('./pages/AppointmentDetailsPage'));
+const AddressesPage = lazy(() => import('./pages/AddressesPage'));
+const ConsultationNotesPage = lazy(() => import('./pages/ConsultationNotesPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
-const NutritionPage = lazy(() => import('./pages/NutritionPage'));
 const CustomerSupportPage = lazy(() => import('./pages/CustomerSupportPage'));
 const PermissionsPage = lazy(() => import('./pages/PermissionsPage'));
 const AddAccountPage = lazy(() => import('./pages/AddAccountPage'));
 const EditProfilePage = lazy(() => import('./pages/EditProfilePage'));
 const FAQPage = lazy(() => import('./pages/FAQPage'));
+const RateExperiencePage = lazy(() => import('./pages/RateExperiencePage'));
 const TermsConditionsPage = lazy(() => import('./pages/TermsConditionsPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const HealthAssessmentPage = lazy(() => import('./pages/HealthAssessmentPage'));
+const CuraPage = lazy(() => import('./pages/CuraPage/CuraPage'));
 const QuestionnaireNullCatchupPage = lazy(() => import('./pages/QuestionnaireNullCatchupPage/QuestionnaireNullCatchupPage'));
 const QuestionnaireBlankPage = lazy(() => import('./pages/QuestionnaireBlankPage'));
 const BloodMarkersPage = lazy(() => import('./pages/BloodMarkersPage/BloodMarkersPage'));
+const AllergySensitivityPage = lazy(() => import('./pages/AllergySensitivityPage/AllergySensitivityPage'));
 const PackagesPage = lazy(() => import('./pages/PackagesPage'));
 const PackageDetailsPage = lazy(() => import('./pages/PackageDetailsPage'));
 const CreateCustomPackagePage = lazy(() => import('./pages/CreateCustomPackagePage/CreateCustomPackagePage'));
 const DoctorsPage = lazy(() => import('./pages/DoctorsPage'));
-const ExpertDetailsPage = lazy(() => import('./pages/ExpertDetailsPage'));
+const DoctorProfilePage = lazy(() => import('./pages/DoctorProfilePage'));
 const IntegratedHealthProgramPage = lazy(() => import('./pages/IntegratedHealthProgramPage'));
-const HealthInsightsPage = lazy(() => import('./pages/HealthInsightsPage'));
+const SuperClubPage = lazy(() => import('./pages/SuperClubPage/SuperClubPage'));
+const SuperClubPlaylistPage = lazy(() => import('./pages/SuperClubPage/SuperClubPlaylistPage'));
 const Superclub2Page = lazy(() => import('./pages/Superclub2/Superclub2Page'));
 const SuperclubEarlyAccessPage = lazy(() => import('./pages/Superclub2/SuperclubEarlyAccessPage'));
 const SuperclubPlaylistConfirmPage = lazy(() => import('./pages/Superclub2/SuperclubPlaylistConfirmPage'));
+const SuperClubPage2 = lazy(() => import('./pages/SuperClubPage/SuperClubPage2'));
 const DiseaseRiskAnalysisPage = lazy(() => import('./pages/DiseaseRiskAnalysisPage'));
 const DiseaseDetailPage = lazy(() => import('./pages/DiseaseDetailPage'));
 
@@ -109,7 +142,6 @@ const SWIPE_BACK_BLOCKED_PAGES = new Set([
   'signup',
   'otp',
   'splash',
-  'health-insights',
   'super-club-playlist-confirm',
 ]);
 
@@ -268,12 +300,15 @@ const deriveEmployerOrganizerName = (profile) => {
 function App() {
   const PACKAGE_ONBOARDING_NEW_USER_SESSION_KEY = 'ss_package_onboarding_new_user';
   const [currentPage, setCurrentPage] = useState(getInitialAppPage);
+  const [curaReturnPage, setCuraReturnPage] = useState('profile');
+  const [curaMe, setCuraMe] = useState(null);
   const currentPageRef = useRef(currentPage);
   currentPageRef.current = currentPage;
   const [isBootstrappingSession, setIsBootstrappingSession] = useState(
     () => getInitialAppPage() === SESSION_RESTORE_PAGE,
   );
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [otpEmail, setOtpEmail] = useState('');
   const [userName, setUserName] = useState('');
   const [employerOrganizerName, setEmployerOrganizerName] = useState('');
   const [userAge, setUserAge] = useState(null);
@@ -298,24 +333,41 @@ function App() {
   const [isSignupNewUserFlow, setIsSignupNewUserFlow] = useState(false);
   const [selectedPackageCard, setSelectedPackageCard] = useState(null);
   const [bloodMarkerDetailFromHome, setBloodMarkerDetailFromHome] = useState(null);
+  const [bloodMarkersInitialFilter, setBloodMarkersInitialFilter] = useState(null);
+  const [bloodMarkersReturnPage, setBloodMarkersReturnPage] = useState('home');
   const [canSwipeBack, setCanSwipeBack] = useState(false);
   const [preloadedHomeData, setPreloadedHomeData] = useState(null);
   const [forceHomeApiRefresh, setForceHomeApiRefresh] = useState(false);
+  const [superClubLikedSportIds, setSuperClubLikedSportIds] = useState(() => getSuperClubLikedSportIds());
+  const handleSuperClubOnboardingComplete = useCallback((likedIds) => {
+    setSuperClubLikedSportIds(Array.isArray(likedIds) ? likedIds : []);
+    setCurrentPage('super-club-2');
+  }, []);
   const handleNavigateToBloodMarkerDetail = useCallback((row) => {
     setBloodMarkerDetailFromHome(row);
+    setBloodMarkersInitialFilter(null);
+    setBloodMarkersReturnPage('home');
     setCurrentPage('blood-markers');
   }, []);
   const bloodMarkersPageDetailProps = useMemo(
     () => ({
       initialDetailMarker: bloodMarkerDetailFromHome,
       onInitialDetailConsumed: () => setBloodMarkerDetailFromHome(null),
+      initialFilter: bloodMarkersInitialFilter,
     }),
-    [bloodMarkerDetailFromHome],
+    [bloodMarkerDetailFromHome, bloodMarkersInitialFilter],
   );
-  const [, setIsB2bQuestionnaireFlow] = useState(false);
+  const [isB2bQuestionnaireFlow, setIsB2bQuestionnaireFlow] = useState(false);
   const [healthAssessmentBackPage, setHealthAssessmentBackPage] = useState('home');
   const [nullCatchupAssessmentInstanceId, setNullCatchupAssessmentInstanceId] = useState(null);
   const [superclubPlaylistPayload, setSuperclubPlaylistPayload] = useState(null);
+  const [campAppointments, setCampAppointments] = useState(() => readCampAppointments());
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [selectedExpertKind, setSelectedExpertKind] = useState('doctor');
+  const [selectedExpert, setSelectedExpert] = useState(null);
+  const [showCampDoctorConsultation, setShowCampDoctorConsultation] = useState(false);
+  const campDoctorPopupDismissedRef = useRef(false);
+  const [doctorConsultationContext, setDoctorConsultationContext] = useState(null);
   // const [superClubOnboardingDone, setSuperClubOnboardingDone] = useState(() =>
   //   isSuperClubOnboardingComplete(),
   // );
@@ -344,12 +396,10 @@ function App() {
   }, []);
 
   const navigateToSuperClubFlow = useCallback(() => {
-    void warmSuperclubSection();
     applyLockedLanding('super-club', 'superclub-nav');
   }, [applyLockedLanding]);
 
   const navigateToEarlyAccessFlow = useCallback(() => {
-    void warmSuperclubSection();
     const { locked, payload } = readSuperclubPlaylistLock();
     if (locked && payload) {
       setSuperclubPlaylistPayload(payload);
@@ -382,6 +432,22 @@ function App() {
   }, []);
   const navigateToHome = useCallback(() => {
     setCurrentPage('home');
+  }, []);
+
+  const openCura = useCallback((returnPage = 'home') => {
+    setCuraReturnPage(returnPage);
+    setCurrentPage('cura');
+    setCuraMe(null);
+
+    (async () => {
+      try {
+        const me = await fetchCuraMe();
+        setCuraMe(me && typeof me === 'object' ? me : null);
+      } catch (error) {
+        console.warn('Failed to load Cura /api/me', error);
+        setCuraMe(null);
+      }
+    })();
   }, []);
 
   useEffect(() => {
@@ -432,6 +498,8 @@ function App() {
   }, [currentPage]);
 
   useEffect(() => {
+    trackAppScreen(currentPage);
+
     const previousPage = previousPageRef.current;
 
     if (currentPage === 'home') {
@@ -885,8 +953,10 @@ function App() {
       }
     }
 
-    if (routeId === 'vitals') {
-      const submissionOrder = ['anthropometry', 'family-history', 'lifestyle-habits', 'nutrition-log', 'vitals'];
+    if (routeId === 'vitals' || (isB2bQuestionnaireFlow && routeId === 'anthropometry')) {
+      const submissionOrder = isB2bQuestionnaireFlow
+        ? ['family-history', 'lifestyle-habits', 'nutrition-log', 'anthropometry']
+        : ['family-history', 'lifestyle-habits', 'nutrition-log', 'anthropometry', 'vitals'];
 
       const submitPayloadPreview = submissionOrder.map((route) => {
         const targetCategory = getCategoryByRoute(route);
@@ -939,12 +1009,15 @@ function App() {
     }
   };
 
-  const initializeQuestionnaire = async () => {
+  const initializeQuestionnaire = async ({ excludeVitals = false } = {}) => {
     invalidateFamilyHistoryQuestionnaireDraftCache();
     invalidateNutritionLogQuestionnaireDraftCache();
     try {
       const context = await loadQuestionnaireContext();
-      const categories = context?.categories || [];
+      const allCategories = context?.categories || [];
+      const categories = excludeVitals
+        ? allCategories.filter((category) => category?.routeId !== 'vitals')
+        : allCategories;
       const draftResponsesByRoute = getDraftResponsesByRouteFromContext(
         categories,
         context?.responsesByCategoryId || {}
@@ -998,7 +1071,7 @@ function App() {
       setIsB2bQuestionnaireFlow(false);
       setHealthAssessmentBackPage('home');
       setCurrentPage('health-assessment');
-      initializeQuestionnaire();
+      initializeQuestionnaire({ excludeVitals: false });
     })();
   };
 
@@ -1016,7 +1089,7 @@ function App() {
       setHealthAssessmentBackPage('home');
       setCurrentPage('health-assessment');
       setIsB2bQuestionnaireFlow(true);
-      initializeQuestionnaire();
+      initializeQuestionnaire({ excludeVitals: true });
     })();
   };
 
@@ -1140,7 +1213,7 @@ function App() {
           if (targetPage === 'home') {
             prefetchRouteChunk('home');
             try {
-              await preloadHomeScreenData();
+              await preloadHomeScreenData({ userId: normalizedCurrentUserId });
             } catch {
               /* HomePage will recover via its own fetch */
             }
@@ -1148,12 +1221,16 @@ function App() {
           finishAuthenticatedBootstrap(targetPage, { useLockedLanding: true });
           return;
         }
+
+        await preloadHomeScreenData({ userId: normalizedCurrentUserId });
+        finishAuthenticatedBootstrap('home', { useLockedLanding: true });
+        return;
       } catch (bootstrapError) {
         console.error('Session bootstrap fallback due to non-auth error:', bootstrapError);
       }
 
       await preloadHomeScreenData();
-      finishAuthenticatedBootstrap('health-insights', { useLockedLanding: true });
+      finishAuthenticatedBootstrap('home', { useLockedLanding: true });
     };
 
     trySessionRestore();
@@ -1172,7 +1249,6 @@ function App() {
 
     outerHandle = requestIdle(() => {
       prefetchNavbarRoutes();
-      void warmSuperclubSection();
       innerHandle = requestIdle(() => {
         prefetchSecondaryAppRouteChunks();
       });
@@ -1196,6 +1272,22 @@ function App() {
     prefetchLikelyNextRoutes(currentPage);
     return undefined;
   }, [currentPage, isBootstrappingSession]);
+
+  useEffect(() => {
+    if (isBootstrappingSession || typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const previewPage = String(params.get('page') || '').trim();
+    if (previewPage === 'rate-experience') {
+      setCurrentPage('rate-experience');
+    } else if (previewPage === 'home-scheduled' || previewPage === 'home-slot-passed') {
+      setCurrentPage('home');
+    }
+
+    return undefined;
+  }, [isBootstrappingSession]);
 
   useEffect(() => {
     const userAgent = window.navigator.userAgent || '';
@@ -1273,12 +1365,19 @@ function App() {
       return;
     }
 
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    console.log(`User response: ${outcome}`);
-
-    setDeferredPrompt(null);
-    setShowInstallPrompt(false);
+    try {
+      deferredPrompt.prompt();
+      const choice = deferredPrompt.userChoice;
+      if (choice && typeof choice.then === 'function') {
+        const { outcome } = await choice;
+        console.log(`User response: ${outcome}`);
+      }
+    } catch (error) {
+      console.warn('PWA install prompt failed:', error);
+    } finally {
+      setDeferredPrompt(null);
+      setShowInstallPrompt(false);
+    }
   };
 
   const handleDismissInstall = () => {
@@ -1286,11 +1385,16 @@ function App() {
   };
 
   const handleInstallGotIt = async () => {
-    if (!isIosInstallFlow && deferredPrompt) {
-      await handleInstallClick();
-      return;
+    try {
+      if (!isIosInstallFlow && deferredPrompt) {
+        await handleInstallClick();
+        return;
+      }
+      handleDismissInstall();
+    } catch (error) {
+      console.warn('PWA install dismiss/install failed:', error);
+      handleDismissInstall();
     }
-    handleDismissInstall();
   };
 
   const handleQuestionnaireSuccessOk = () => {
@@ -1301,18 +1405,32 @@ function App() {
     }
     setIsB2bQuestionnaireFlow(false);
     setQuestionnaireSuccessMessage(null);
+    setHealthAssessmentBackPage('home');
     invalidateNutritionLogQuestionnaireDraftCache();
     invalidateFamilyHistoryQuestionnaireDraftCache();
     setForceHomeApiRefresh(true);
-    navigateToHome();
+    // Always land on home after the success popup is dismissed.
+    setCurrentPage('home');
   };
 
-  const preloadHomeScreenData = async () => {
+  const preloadHomeScreenData = async ({ userId } = {}) => {
     prefetchRouteChunk('home');
     void peekMyAssessmentsRowsCached(0).catch(() => {});
+    const cacheUserId = Number(userId) || Number(selectedAccountId) || 0;
+    const cachedOverview = readCachedHomeOverview(cacheUserId);
+
+    // Paint last-good Bio Age / Risk / Wins immediately so login never flashes 0 / -.
+    if (cachedOverview && hasRenderableOverviewData(cachedOverview)) {
+      setPreloadedHomeData({
+        ...cachedOverview,
+        [HOME_PRELOAD_COMPLETE_KEY]: true,
+        healthSpanScores: cachedOverview.healthSpanScores ?? null,
+      });
+    }
+
     const fitprintPreloadPromise = loadFitprintHealthSpanIndexState({
       ttlMs: 45000,
-      assignFitprintIfMissing: true,
+      assignFitprintIfMissing: false,
     })
       .then((flowState) => fitprintHealthSpanPreloadExtras(flowState))
       .catch(() => ({}));
@@ -1321,72 +1439,112 @@ function App() {
       if (fitprintExtras?.healthSpanScores) {
         return fitprintExtras.healthSpanScores;
       }
-      if (fitprintExtras?.healthSpanLockedNoFitprint) {
-        return null;
-      }
       return null;
     };
 
     const mergePreloadedHomePayload = (partial, healthSpanScores, fitprintExtras) => {
-      const spanScores = fitprintExtras.healthSpanLockedNoFitprint ? null : (partial.healthSpanScores ?? healthSpanScores);
+      const spanScores = fitprintExtras.healthSpanScores ?? healthSpanScores ?? partial.healthSpanScores ?? null;
       return {
         ...partial,
         ...fitprintExtras,
+        healthSpanLockedNoFitprint: false,
         healthSpanScores: spanScores,
       };
     };
 
+    const bloodMarkersPromise = fetchLatestAssessmentReport(
+      (assessmentId) => `/reports/${assessmentId}/blood-parameters`,
+    )
+      .then(({ assessmentId, response }) => (
+        buildHomeBloodMarkersFromBloodParametersResponse(response, assessmentId)
+      ))
+      .catch(() => []);
+
     try {
-      const { assessmentId, response } = await fetchLatestAssessmentReport(
-        (assessmentId) => `/reports/${assessmentId}/overview`
-      );
+      // Overview + blood markers + FitPrint load together so home paints as one unit.
+      const [overviewResult, homeBloodMarkers, fitprintExtras] = await Promise.all([
+        fetchLatestAssessmentReport((assessmentId) => `/reports/${assessmentId}/overview`),
+        bloodMarkersPromise,
+        fitprintPreloadPromise,
+      ]);
+      const { assessmentId, response } = overviewResult;
       const overview = resolveOverviewPayload(response);
-      const fitprintExtras = await fitprintPreloadPromise;
       const healthSpanScores = resolveHealthSpanScoresForPreload(fitprintExtras);
       const assessmentRows = await peekMyAssessmentsRowsCached(0).catch(() => []);
       const anchorEngagementId = resolveEngagementIdFromAssessmentId(assessmentRows, assessmentId);
 
-      if (overview && typeof overview === 'object') {
-        const metabolicAge = Number(overview?.metabolic_age);
-        const metabolicAgeDisplay = Number.isFinite(metabolicAge) ? String(Math.round(metabolicAge)) : '-';
-
-        setPreloadedHomeData(mergePreloadedHomePayload({
-          [HOME_PRELOAD_COMPLETE_KEY]: true,
-          metabolicAgeValue: metabolicAgeDisplay,
+      // Incomplete cycles often return placeholder Positive Wins with null Bio Age —
+      // do not treat that as a finished Bio-AI report home.
+      if (overview && typeof overview === 'object' && hasRenderableOverviewApiPayload(overview)) {
+        const incoming = {
+          metabolicAgeValue: formatMetabolicAgeDisplay(overview?.metabolic_age),
           positiveWinsData: resolvePositiveWinsPayload(overview),
           riskAnalysisData: Array.isArray(overview?.risk_analysis) ? overview.risk_analysis : [],
+          homeBloodMarkers: Array.isArray(homeBloodMarkers) ? homeBloodMarkers : [],
           healthSpanScores,
           anchorAssessmentId: Number(assessmentId) > 0 ? Number(assessmentId) : null,
           anchorEngagementId: anchorEngagementId || null,
+        };
+        const merged = mergeHomeOverviewSnapshots(cachedOverview, incoming) || incoming;
+        writeCachedHomeOverview(cacheUserId, merged);
+
+        setPreloadedHomeData(mergePreloadedHomePayload({
+          [HOME_PRELOAD_COMPLETE_KEY]: true,
+          ...merged,
+          healthSpanScores,
+        }, healthSpanScores, fitprintExtras));
+        return true;
+      }
+
+      if (cachedOverview && hasRenderableOverviewData(cachedOverview)) {
+        const mergedCache = mergeHomeOverviewSnapshots(cachedOverview, {
+          ...cachedOverview,
+          homeBloodMarkers: Array.isArray(homeBloodMarkers) && homeBloodMarkers.length > 0
+            ? homeBloodMarkers
+            : cachedOverview.homeBloodMarkers,
+        }) || cachedOverview;
+        setPreloadedHomeData(mergePreloadedHomePayload({
+          [HOME_PRELOAD_COMPLETE_KEY]: true,
+          ...mergedCache,
+          healthSpanScores,
         }, healthSpanScores, fitprintExtras));
         return true;
       }
 
       setPreloadedHomeData(mergePreloadedHomePayload({
         ...createEmptyPreloadedHome(),
+        homeBloodMarkers: Array.isArray(homeBloodMarkers) ? homeBloodMarkers : [],
         healthSpanScores,
       }, healthSpanScores, fitprintExtras));
       return false;
     } catch (err) {
       console.error('Failed to preload home screen data:', err);
-      const fitprintExtras = await fitprintPreloadPromise;
+      const [fitprintExtras, homeBloodMarkers] = await Promise.all([
+        fitprintPreloadPromise,
+        bloodMarkersPromise.catch(() => []),
+      ]);
       const healthSpanScores = resolveHealthSpanScoresForPreload(fitprintExtras);
+      if (cachedOverview && hasRenderableOverviewData(cachedOverview)) {
+        const mergedCache = mergeHomeOverviewSnapshots(cachedOverview, {
+          ...cachedOverview,
+          homeBloodMarkers: Array.isArray(homeBloodMarkers) && homeBloodMarkers.length > 0
+            ? homeBloodMarkers
+            : cachedOverview.homeBloodMarkers,
+        }) || cachedOverview;
+        setPreloadedHomeData(mergePreloadedHomePayload({
+          [HOME_PRELOAD_COMPLETE_KEY]: true,
+          ...mergedCache,
+          healthSpanScores,
+        }, healthSpanScores, fitprintExtras));
+        return true;
+      }
       setPreloadedHomeData(mergePreloadedHomePayload({
         ...createEmptyPreloadedHome(),
+        homeBloodMarkers: Array.isArray(homeBloodMarkers) ? homeBloodMarkers : [],
         healthSpanScores,
       }, healthSpanScores, fitprintExtras));
       return false;
     }
-  };
-
-  const handleHealthInsightsGetStarted = async () => {
-    prefetchRouteChunk('home');
-    try {
-      await preloadHomeScreenData();
-    } catch {
-      /* HomePage will recover via its own fetch */
-    }
-    applyLockedLanding('home');
   };
 
   useEffect(() => {
@@ -1397,15 +1555,91 @@ function App() {
     return undefined;
   }, [preloadedHomeData]);
 
+  useEffect(() => {
+    if (!CAMP_DOCTOR_CONSULTATION_ENABLED || currentPage !== 'home' || isBootstrappingSession) {
+      setShowCampDoctorConsultation(false);
+      setDoctorConsultationContext(null);
+      return undefined;
+    }
+
+    campDoctorPopupDismissedRef.current = false;
+
+    let cancelled = false;
+
+    const loadDoctorConsultationEligibility = async () => {
+      try {
+        const [result, apiAppointments] = await Promise.all([
+          fetchDoctorConsultationPopupEligibility(),
+          fetchMyConsultationAppointments().catch(() => []),
+        ]);
+        if (cancelled) {
+          return;
+        }
+
+        // Drop stale local reminder rows when API says that consult is past / cancelled.
+        setCampAppointments((current) => reconcileCampAppointmentsWithApi(current, apiAppointments));
+
+        if (campDoctorPopupDismissedRef.current) {
+          setShowCampDoctorConsultation(false);
+          setDoctorConsultationContext(null);
+          return;
+        }
+
+        const popupUserId = selectedAccountId ?? currentUserId;
+        const optedOut = hasOptedOutOfConsultationPopup(popupUserId, result.engagementId);
+        const questionnaireDone = await hasSubmittedHealthQuestionnaire({
+          forceRefresh: Boolean(forceHomeApiRefresh),
+          engagementId: Number(result.engagementId) || undefined,
+        }).catch(() => false);
+        // Complimentary doctor booking waits until health questionnaire is finished.
+        const shouldShow = Boolean(result.shouldShow) && !optedOut && Boolean(questionnaireDone);
+
+        setShowCampDoctorConsultation(shouldShow);
+        if (shouldShow) {
+          setDoctorConsultationContext({
+            engagementId: result.engagementId,
+            engagementCode: result.engagementCode,
+            consultationMode: result.consultationMode,
+            expertType: result.expertType || 'doctor',
+          });
+        } else {
+          setDoctorConsultationContext(null);
+        }
+      } catch (error) {
+        console.error('Failed to resolve doctor consultation popup eligibility:', error);
+        if (!cancelled) {
+          setShowCampDoctorConsultation(false);
+          setDoctorConsultationContext(null);
+        }
+      }
+    };
+
+    void loadDoctorConsultationEligibility();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentPage, forceHomeApiRefresh, isBootstrappingSession, selectedAccountId, currentUserId]);
+
+  const readOtpDeliveryFromResponse = (response) => {
+    const payload = response?.data && typeof response.data === 'object'
+      ? response.data
+      : response;
+    const email = typeof payload?.email === 'string' ? payload.email.trim() : '';
+    return email;
+  };
+
   const handleSendOtp = async (phone) => {
-    await sendOtp(phone);
+    const response = await resendOtp(phone);
     setPhoneNumber(phone);
+    setOtpEmail(readOtpDeliveryFromResponse(response));
     setCurrentPage('otp');
   };
 
   const handleResendOtp = async (phone) => {
-    await resendOtp(phone);
+    const response = await resendOtp(phone);
     setPhoneNumber(phone);
+    setOtpEmail(readOtpDeliveryFromResponse(response));
   };
 
   const handleSignup = async (formData) => {
@@ -1521,7 +1755,7 @@ function App() {
         if (targetPage === 'home') {
           prefetchRouteChunk('home');
           try {
-            await preloadHomeScreenData();
+            await preloadHomeScreenData({ userId: normalizedCurrentUserId });
           } catch {
             /* HomePage will recover via its own fetch */
           }
@@ -1529,12 +1763,16 @@ function App() {
         applyLockedLanding(targetPage);
         return;
       }
+
+      await preloadHomeScreenData({ userId: normalizedCurrentUserId });
+      applyLockedLanding('home');
+      return;
     } catch (profileError) {
       console.error('Failed to fetch user profile:', profileError);
     }
 
     await preloadHomeScreenData();
-    applyLockedLanding('health-insights');
+    applyLockedLanding('home');
   };
 
   const resetAppSession = useCallback(() => {
@@ -1545,6 +1783,7 @@ function App() {
     clearSuperclubPlaylistLock();
     setSuperclubPlaylistPayload(null);
     setPhoneNumber('');
+    setOtpEmail('');
     setUserAge(null);
     setQuestionnaireSteps([]);
     setQuestionnaireCurrentAssessment(null);
@@ -1725,6 +1964,48 @@ function App() {
             </div>
         </div>
       )}
+      {/*
+        Camp Doctor consultation — compact card above the navbar (not a full-screen page).
+        To hide: set CAMP_DOCTOR_CONSULTATION_ENABLED to false, or comment this block
+        and the CampDoctorConsultationPage import above.
+      */}
+      {CAMP_DOCTOR_CONSULTATION_ENABLED && currentPage === 'home' && getUpcomingCampAppointment(campAppointments) ? (
+        <ConsultationReminderBar
+          appointment={getUpcomingCampAppointment(campAppointments)}
+          onOpen={() => setCurrentPage('all-appointments')}
+        />
+      ) : null}
+      {CAMP_DOCTOR_CONSULTATION_ENABLED && currentPage === 'home' && showCampDoctorConsultation && !getUpcomingCampAppointment(campAppointments) ? (
+        <CampDoctorConsultationPage
+          engagementId={doctorConsultationContext?.engagementId}
+          engagementCode={doctorConsultationContext?.engagementCode}
+          consultationMode={doctorConsultationContext?.consultationMode}
+          expertType={doctorConsultationContext?.expertType}
+          onClose={() => {
+            campDoctorPopupDismissedRef.current = true;
+            setShowCampDoctorConsultation(false);
+            setDoctorConsultationContext(null);
+          }}
+          onOptOut={() => {
+            const popupUserId = selectedAccountId ?? currentUserId;
+            optOutOfConsultationPopup(popupUserId, doctorConsultationContext?.engagementId);
+            campDoctorPopupDismissedRef.current = true;
+            setShowCampDoctorConsultation(false);
+            setDoctorConsultationContext(null);
+          }}
+          onAppointmentBooked={(appointment) => {
+            if (appointment) {
+              setCampAppointments(saveCampAppointment(appointment));
+              campDoctorPopupDismissedRef.current = true;
+              setShowCampDoctorConsultation(false);
+              setDoctorConsultationContext(null);
+            }
+          }}
+          onViewAppointment={() => {
+            setCurrentPage('all-appointments');
+          }}
+        />
+      ) : null}
       <AppTooltipTour
         key={tooltipTourScopeKey}
         currentPage={currentPage}
@@ -1732,7 +2013,7 @@ function App() {
         scopeKey={tooltipTourScopeKey}
       />
       <div
-        className={`app-scroll${currentPage === 'home' ? ' app-scroll--home-lock' : ''}${currentPage === 'super-club' || currentPage === 'super-club-playlist-confirm' ? ' app-scroll--superclub2-lock' : ''}`}
+        className={`app-scroll${currentPage === 'home' ? ' app-scroll--home-lock' : ''}${currentPage === 'super-club' || currentPage === 'super-club-playlist-confirm' ? ' app-scroll--superclub2-lock' : ''}${currentPage === 'cura' ? ' app-scroll--cura-lock' : ''}`}
         ref={appScrollRef}
       >
       <Suspense fallback={null}>
@@ -1753,27 +2034,35 @@ function App() {
       {currentPage === 'otp' && (
         <OTPPage 
           phoneNumber={phoneNumber}
+          email={otpEmail}
           onVerifyOtp={handleVerifyOtp}
           onResendOtp={handleResendOtp}
           onBack={() => setCurrentPage('login')}
         />
       )}
 
-      {currentPage === 'health-insights' && (
-        <HealthInsightsPage
-          userName={userName || 'there'}
-          onGetStarted={handleHealthInsightsGetStarted}
-        />
-      )}
-
       {currentPage === 'home' && (
         <HomePage
-          key={`home-${selectedAccountId ?? currentUserId ?? 'guest'}`}
+          key={`home-${selectedAccountId ?? currentUserId ?? 'guest'}${
+            typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('page') === 'home-scheduled'
+              ? '-scheduled-preview'
+              : typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('page') === 'home-slot-passed'
+                ? '-slot-passed-preview'
+                : ''
+          }`}
           userName={userName}
           userAge={userAge}
           employerOrganizerFallback={employerOrganizerName}
           preloadedData={preloadedHomeData}
           forceRefreshFromProfile={forceHomeApiRefresh}
+          forceScheduledPreview={
+            typeof window !== 'undefined'
+            && new URLSearchParams(window.location.search).get('page') === 'home-scheduled'
+          }
+          forceSlotPassedPreview={
+            typeof window !== 'undefined'
+            && new URLSearchParams(window.location.search).get('page') === 'home-slot-passed'
+          }
           onNavigateToHealthScan={() => {
             console.log('Navigate to Health Span Index');
             setSelectedHealthScanTab(0);
@@ -1801,7 +2090,17 @@ function App() {
           onOpenFitprintGapQuestionnaire={handleOpenFitprintGapQuestionnaire}
           onNavigateToBloodMarkers={() => {
             console.log('Navigate to Blood Markers');
+            setBloodMarkersInitialFilter(null);
+            setBloodMarkersReturnPage('home');
             setCurrentPage('blood-markers');
+          }}
+          onNavigateToCancerMarkers={() => {
+            setBloodMarkersInitialFilter('Cancer');
+            setBloodMarkersReturnPage('home');
+            setCurrentPage('blood-markers');
+          }}
+          onNavigateToAllergySensitivity={() => {
+            setCurrentPage('allergy-sensitivity');
           }}
           onNavigateToBloodMarkerDetail={handleNavigateToBloodMarkerDetail}
           onNavigateToPackages={() => {
@@ -1813,6 +2112,10 @@ function App() {
             setCurrentPage('doctors');
           }}
           onNavigateToSuperClub={navigateToSuperClubFlow}
+          onOpenCura={() => openCura('home')}
+          onOpenAllAppointments={() => {
+            setCurrentPage('all-appointments');
+          }}
         />
       )}
 
@@ -1829,6 +2132,7 @@ function App() {
           onNavigateToPackages={() => {
             setCurrentPage('packages');
           }}
+          onOpenCura={() => openCura('super-club')}
           onJoinEarlyAccess={navigateToEarlyAccessFlow}
         />
       )}
@@ -1848,6 +2152,7 @@ function App() {
             setCurrentPage('packages');
           }}
           onNavigateToSuperClub={navigateToSuperClubFlow}
+          onOpenCura={() => openCura('super-club-early-access')}
           onDone={(payload) => {
             const p = payload || {};
             persistSuperclubPlaylistLock(p);
@@ -1873,7 +2178,67 @@ function App() {
             setCurrentPage('packages');
           }}
           onNavigateToSuperClub={navigateToSuperClubFlow}
+          onOpenCura={() => openCura('super-club-playlist-confirm')}
           onStayUpdated={navigateToHome}
+        />
+      )}
+
+      {SUPERCLUB_V1_SCREENS_ENABLED && currentPage === 'super-club-swipe' && (
+        <SuperClubPage
+          userName={userName}
+          onMenuClick={() => {
+            setCurrentPage('profile');
+          }}
+          onNavigateHome={navigateToHome}
+          onNavigateToDoctors={() => {
+            setCurrentPage('doctors');
+          }}
+          onNavigateToPackages={() => {
+            setCurrentPage('packages');
+          }}
+          onOpenCura={() => openCura('super-club-swipe')}
+          onOnboardingComplete={handleSuperClubOnboardingComplete}
+        />
+      )}
+
+      {SUPERCLUB_V1_SCREENS_ENABLED && currentPage === 'super-club-v1-playlist' && (
+        <SuperClubPlaylistPage
+          userName={userName}
+          onMenuClick={() => {
+            setCurrentPage('profile');
+          }}
+          onNavigateHome={navigateToHome}
+          onNavigateToDoctors={() => {
+            setCurrentPage('doctors');
+          }}
+          onNavigateToPackages={() => {
+            setCurrentPage('packages');
+          }}
+          onOpenCura={() => openCura('super-club-v1-playlist')}
+          onJoinEarly={() => {
+            setCurrentPage('super-club');
+          }}
+        />
+      )}
+
+      {SUPERCLUB_V1_SCREENS_ENABLED && currentPage === 'super-club-2' && (
+        <SuperClubPage2
+          userName={userName}
+          likedSports={getSuperClubSportsByIds(superClubLikedSportIds)}
+          onMenuClick={() => {
+            setCurrentPage('profile');
+          }}
+          onNavigateHome={navigateToHome}
+          onNavigateToDoctors={() => {
+            setCurrentPage('doctors');
+          }}
+          onNavigateToPackages={() => {
+            setCurrentPage('packages');
+          }}
+          onNavigateToSuperClub={navigateToSuperClubFlow}
+          onOpenCura={() => openCura('super-club-2')}
+          onStayUpdated={navigateToHome}
+          onSelectSport={() => {}}
         />
       )}
 
@@ -1883,6 +2248,7 @@ function App() {
           customPackageCard={customPackageCard}
           onNavigateHome={navigateToHome}
           onNavigateToSuperClub={navigateToSuperClubFlow}
+          onOpenCura={() => openCura('packages')}
           onNavigateToDoctors={() => {
             console.log('Navigate to Doctors');
             setCurrentPage('doctors');
@@ -1903,17 +2269,17 @@ function App() {
         <DoctorsPage
           onBack={navigateToHome}
           onNavigateToSuperClub={navigateToSuperClubFlow}
+          onOpenCura={() => openCura('doctors')}
           onOpenPackages={() => {
             console.log('Navigate to Packages');
             setCurrentPage('packages');
           }}
-          onOpenDoctorProfile={() => {
-            console.log('Navigate to Doctor Expert Details');
+          onOpenDoctorProfile={(expert) => {
+            console.log('Navigate to Expert Details');
+            const kind = typeof expert === 'string' ? expert : (expert?.kind || 'doctor');
+            setSelectedExpertKind(kind);
+            setSelectedExpert(typeof expert === 'string' ? null : (expert || null));
             setCurrentPage('expert-details-doctor');
-          }}
-          onOpenNutritionistProfile={() => {
-            console.log('Navigate to Nutritionist Expert Details');
-            setCurrentPage('expert-details-nutritionist');
           }}
           onOpenIntegratedProfile={() => {
             console.log('Navigate to Integrated Health Program');
@@ -1932,22 +2298,29 @@ function App() {
       )}
 
       {currentPage === 'expert-details-doctor' && (
-        <ExpertDetailsPage
-          expertType="doctor"
+        <DoctorProfilePage
+          profileKind={selectedExpertKind}
+          expert={selectedExpert}
+          bookingUserId={selectedAccountId ?? currentUserId}
           onBack={() => {
             console.log('Back to Doctors');
             setCurrentPage('doctors');
           }}
+          onGoHome={() => setCurrentPage('home')}
+          onViewAppointments={() => setCurrentPage('all-appointments')}
         />
       )}
 
       {currentPage === 'expert-details-nutritionist' && (
-        <ExpertDetailsPage
-          expertType="nutritionist"
+        <DoctorProfilePage
+          profileKind="nutritionist"
+          bookingUserId={selectedAccountId ?? currentUserId}
           onBack={() => {
             console.log('Back to Doctors');
             setCurrentPage('doctors');
           }}
+          onGoHome={() => setCurrentPage('home')}
+          onViewAppointments={() => setCurrentPage('all-appointments')}
         />
       )}
 
@@ -1987,7 +2360,25 @@ function App() {
       {currentPage === 'blood-markers' && (
         <BloodMarkersPage
           {...bloodMarkersPageDetailProps}
+          onBack={() => {
+            if (bloodMarkersReturnPage === 'allergy-sensitivity') {
+              setBloodMarkersReturnPage('home');
+              setCurrentPage('allergy-sensitivity');
+              return;
+            }
+            navigateToHome();
+          }}
+        />
+      )}
+
+      {currentPage === 'allergy-sensitivity' && (
+        <AllergySensitivityPage
           onBack={navigateToHome}
+          onSeeMore={() => {
+            setBloodMarkersInitialFilter('Allergies');
+            setBloodMarkersReturnPage('allergy-sensitivity');
+            setCurrentPage('blood-markers');
+          }}
         />
       )}
 
@@ -2013,6 +2404,7 @@ function App() {
 
       {currentPage === 'health-assessment' && (
         <HealthAssessmentPage
+          isB2b={isB2bQuestionnaireFlow}
           steps={questionnaireSteps}
           progress={questionnaireProgress}
           expandedStep={expandedQuestionnaireStep}
@@ -2030,7 +2422,7 @@ function App() {
           onStepComplete={handleStepComplete}
           onStepDraftSave={handleStepDraftSave}
           onAssessmentSubmit={async () => {
-            await submitLatestEngagementAssessment();
+            await submitLatestEngagementAssessment({ excludeVitals: isB2bQuestionnaireFlow });
 
             try {
               sessionStorage.removeItem('ss_b2b_opened_questionnaire');
@@ -2166,7 +2558,7 @@ function App() {
             clearStoredLatestAssessmentId();
             setPreloadedHomeData(null);
             setForceHomeApiRefresh(true);
-            void preloadHomeScreenData();
+            void preloadHomeScreenData({ userId: normalizedSwitchedUserId });
           }}
           onBack={() => {
             clearReportRequestCache();
@@ -2178,10 +2570,13 @@ function App() {
             console.log('Navigate to Reports');
             setCurrentPage('reports');
           }}
-          onOpenNutrition={() => {
-            console.log('Navigate to Nutrition');
-            setCurrentPage('nutrition');
+          onOpenHealthAssessment={() => {
+            setIsB2bQuestionnaireFlow(false);
+            setHealthAssessmentBackPage('profile');
+            setCurrentPage('health-assessment');
+            initializeQuestionnaire({ excludeVitals: false });
           }}
+          onOpenCura={() => openCura('profile')}
           onOpenCustomerSupport={() => {
             console.log('Navigate to Customer Support');
             setCurrentPage('customer-support');
@@ -2189,6 +2584,9 @@ function App() {
           onOpenAllAppointments={() => {
             console.log('Navigate to All Appointments');
             setCurrentPage('all-appointments');
+          }}
+          onOpenAddresses={() => {
+            setCurrentPage('addresses');
           }}
           onOpenAddAccount={() => {
             console.log('Navigate to Add Account');
@@ -2214,17 +2612,22 @@ function App() {
         />
       )}
 
-      {currentPage === 'reports' && (
-        <ReportsPage
-          onBack={() => {
-            console.log('Back to Profile');
-            setCurrentPage('profile');
-          }}
+      {currentPage === 'cura' && (
+        <CuraPage
+          userName={userName}
+          userGender={
+            (linkedAccounts.find((account) => Number(account.id) === Number(selectedAccountId))?.gender)
+            || (linkedAccounts.find((account) => account.isPrimary)?.gender)
+            || ''
+          }
+          meProfile={curaMe}
+          onBack={() => setCurrentPage(curaReturnPage || 'home')}
+          onSeeMarkers={() => setCurrentPage('blood-markers')}
         />
       )}
 
-      {currentPage === 'nutrition' && (
-        <NutritionPage
+      {currentPage === 'reports' && (
+        <ReportsPage
           onBack={() => {
             console.log('Back to Profile');
             setCurrentPage('profile');
@@ -2253,6 +2656,17 @@ function App() {
 
       {currentPage === 'all-appointments' && (
         <AllAppointmentsPage
+          appointments={campAppointments}
+          currentUserId={selectedAccountId ?? currentUserId}
+          onOpenAppointment={(appointment) => {
+            const expertId = Number(appointment?.expertId ?? appointment?.expert_id);
+            setSelectedAppointment(appointment ? {
+              ...appointment,
+              expertId: Number.isFinite(expertId) && expertId > 0 ? expertId : (appointment.expertId ?? null),
+              expert_id: Number.isFinite(expertId) && expertId > 0 ? expertId : (appointment.expert_id ?? null),
+            } : null);
+            setCurrentPage('appointment-details');
+          }}
           onBack={() => {
             console.log('Back to Profile');
             setCurrentPage('profile');
@@ -2260,27 +2674,41 @@ function App() {
         />
       )}
 
-      {currentPage === 'scheduled-design-screen-1' && (
-        <ScheduledDesignPreviewPage
-          variant="test"
-          userName={userName}
-          onBack={() => setCurrentPage('profile')}
+      {currentPage === 'appointment-details' && (
+        <AppointmentDetailsPage
+          key={selectedAppointment?.id || selectedAppointment?.consultationId || 'appointment-details'}
+          appointment={selectedAppointment}
+          currentUserId={selectedAccountId ?? currentUserId}
+          onBack={() => {
+            setCurrentPage('all-appointments');
+          }}
+          onRescheduled={(_result, nextSlot) => {
+            if (selectedAppointment && nextSlot) {
+              setSelectedAppointment({
+                ...selectedAppointment,
+                apiDate: nextSlot.date || selectedAppointment.apiDate,
+                apiSlot: nextSlot.slot || selectedAppointment.apiSlot,
+                cabin: nextSlot.cabin ?? selectedAppointment.cabin,
+              });
+            }
+            setCurrentPage('all-appointments');
+          }}
         />
       )}
 
-      {currentPage === 'scheduled-design-screen-2' && (
-        <ScheduledDesignPreviewPage
-          variant="camp"
-          userName={userName}
-          onBack={() => setCurrentPage('profile')}
+      {currentPage === 'addresses' && (
+        <AddressesPage
+          onBack={() => {
+            setCurrentPage('profile');
+          }}
         />
       )}
 
-      {currentPage === 'scheduled-design-screen-3' && (
-        <ScheduledDesignPreviewPage
-          variant="analyzing"
-          userName={userName}
-          onBack={() => setCurrentPage('profile')}
+      {currentPage === 'consultation-notes' && (
+        <ConsultationNotesPage
+          onBack={() => {
+            setCurrentPage('profile');
+          }}
         />
       )}
 
@@ -2308,6 +2736,15 @@ function App() {
         <FAQPage
           onBack={() => {
             console.log('Back to Profile');
+            setCurrentPage('profile');
+          }}
+        />
+      )}
+
+      {currentPage === 'rate-experience' && (
+        <RateExperiencePage
+          currentUserId={currentUserId}
+          onBack={() => {
             setCurrentPage('profile');
           }}
         />

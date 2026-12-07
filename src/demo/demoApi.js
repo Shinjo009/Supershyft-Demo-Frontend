@@ -634,6 +634,45 @@ export const resolveDemoRequest = async ({
     }));
   }
 
+  if (verb === 'POST' && (pathOnly === '/book/pay' || pathOnly === '/book/consultation/pay')) {
+    return wrapData({
+      razorpay_order_id: `order_demo_${Date.now()}`,
+      amount_paise: 79900,
+      amount_rupees: 799,
+      currency: 'INR',
+      key_id: 'rzp_demo_key',
+      booking_ids: [`DEMO-BOOK-${Date.now()}`],
+      members: Array.isArray(payload?.members) ? payload.members : [],
+    });
+  }
+
+  if (verb === 'POST' && pathOnly === '/book/consultation') {
+    return wrapData({
+      payment_verified: true,
+      razorpay_payment_id: payload?.razorpay_payment_id || 'pay_demo',
+      members: [
+        {
+          user_id: DEMO_IDS.userId,
+          status: 'success',
+          message: 'Consultation scheduled (demo)',
+        },
+      ],
+    });
+  }
+
+  if (verb === 'POST' && pathOnly === '/discounts/validate') {
+    const code = String(payload?.discount_code || payload?.code || '').trim().toUpperCase();
+    if (!code) {
+      throw new Error('Promo code is required.');
+    }
+    return wrapData({
+      valid: true,
+      code,
+      discount_percent: 10,
+      message: 'Demo promo applied',
+    });
+  }
+
   if (verb === 'GET' && /^\/engagements\/\d+$/.test(pathOnly)) {
     const engagementId = Number(pathOnly.split('/').pop());
     return wrapData({
@@ -647,6 +686,187 @@ export const resolveDemoRequest = async ({
     return wrapData({
       success: true,
       package_code: payload?.package_code || 'MY_FITNESS_PRINT',
+    });
+  }
+
+  if (verb === 'GET' && /^\/engagements\/\d+\/consultation$/.test(pathOnly)) {
+    const engagementId = Number(pathOnly.split('/')[2]);
+    return wrapData({
+      engagement_id: engagementId,
+      my_consultations: [
+        {
+          consultation_id: state.nextConsultationId || 8001,
+          expert_type: 'doctor',
+          status: 'scheduled',
+        },
+        {
+          consultation_id: (state.nextConsultationId || 8001) + 1,
+          expert_type: 'nutritionist',
+          status: 'scheduled',
+        },
+      ],
+    });
+  }
+
+  if (verb === 'POST' && /^\/engagements\/\d+\/consultation\/\d+\/consent$/.test(pathOnly)) {
+    return wrapData({
+      success: true,
+      consent_recorded: true,
+      bio_ai: Boolean(payload?.bio_ai),
+      blood_report: Boolean(payload?.blood_report),
+      questionnaire: Boolean(payload?.questionnaire),
+    });
+  }
+
+  if (verb === 'PATCH' && /^\/engagements\/\d+\/reschedule$/.test(pathOnly)) {
+    return wrapData({
+      success: true,
+      status: 'rescheduled',
+      ...(payload && typeof payload === 'object' ? payload : {}),
+    });
+  }
+
+  if (verb === 'GET' && /^\/engagements\/code\//.test(pathOnly)) {
+    return wrapData({
+      engagement_id: DEMO_IDS.engagementId,
+      engagement_code: pathOnly.split('/').pop(),
+      status: 'active',
+    });
+  }
+
+  /* ------------------------------ Experts -------------------------------- */
+  if (verb === 'GET' && pathOnly === '/experts') {
+    const rows = clone(state.experts || []);
+    return {
+      data: rows,
+      meta: {
+        total: rows.length,
+        page: Number(q.page) || 1,
+        limit: Number(q.limit) || rows.length || 50,
+      },
+    };
+  }
+
+  if (verb === 'GET' && /^\/experts\/\d+$/.test(pathOnly)) {
+    const expertId = Number(pathOnly.split('/').pop());
+    const expert = (state.experts || []).find((row) => Number(row.expert_id) === expertId);
+    if (!expert) {
+      throw new Error('Expert not found (demo).');
+    }
+    return wrapData(clone(expert));
+  }
+
+  if (verb === 'GET' && pathOnly === '/experts/consultations/slots') {
+    const expertType = String(q.expert_type || 'doctor').trim().toLowerCase();
+    const slotsRoot = clone(state.expertConsultationSlots || {});
+    const typeBlock = slotsRoot[expertType] || slotsRoot.doctor || {};
+    return wrapData({
+      slot_duration_minutes: slotsRoot.slot_duration_minutes || 30,
+      [expertType]: typeBlock,
+      availability: typeBlock,
+    });
+  }
+
+  if (verb === 'POST' && pathOnly === '/experts/consultations/book') {
+    const consultationId = state.nextConsultationId || 8001;
+    state.nextConsultationId = consultationId + 1;
+    return wrapData({
+      success: true,
+      consultation_id: consultationId,
+      engagement_id: Number(payload?.engagement_id) || DEMO_IDS.engagementId,
+      expert_type: payload?.expert_type || 'doctor',
+      date: payload?.date,
+      slot: payload?.slot,
+      cabin: payload?.cabin || null,
+      status: 'booked',
+      message: 'Consultation booked (demo)',
+    });
+  }
+
+  if (verb === 'POST' && pathOnly === '/experts/consultations/reschedule') {
+    return wrapData({
+      success: true,
+      status: 'rescheduled',
+      engagement_id: Number(payload?.engagement_id) || DEMO_IDS.engagementId,
+      expert_type: payload?.expert_type || 'doctor',
+      consultation_date: payload?.consultation_date,
+      consultation_slot: payload?.consultation_slot,
+      consultation_cabin: payload?.consultation_cabin ?? null,
+      message: 'Consultation rescheduled (demo)',
+    });
+  }
+
+  /* ------------------------------ Payments ------------------------------- */
+  if (verb === 'POST' && pathOnly === '/payments/create-order') {
+    return ok({
+      orderId: `order_demo_${Date.now()}`,
+      amount: 79900,
+      currency: 'INR',
+      keyId: 'rzp_demo_key',
+      booking_ids: [`DEMO-BOOK-${Date.now()}`],
+    });
+  }
+
+  if (verb === 'POST' && pathOnly === '/payments/verify') {
+    return ok({
+      verified: true,
+      bookingId: `DEMO-${Date.now().toString(36).toUpperCase()}`,
+      paymentId: payload?.razorpay_payment_id || 'pay_demo',
+      booking_ids: [],
+    });
+  }
+
+  if (verb === 'POST' && pathOnly === '/payments/failed') {
+    return ok({ success: true, status: 'failed_recorded' });
+  }
+
+  if (verb === 'GET' && /^\/payments\/booking\/.+\/status$/.test(pathOnly)) {
+    return ok({
+      status: 'paid',
+      booking_id: pathOnly.split('/')[3],
+    });
+  }
+
+  /* ------------------------------ Addresses ------------------------------ */
+  if (verb === 'GET' && (pathOnly === '/users/me/addresses' || pathOnly === '/addresses')) {
+    return wrapData(clone(state.addresses || []));
+  }
+
+  if (verb === 'POST' && (pathOnly === '/users/me/addresses' || pathOnly === '/addresses')) {
+    const created = {
+      address_id: (state.addresses?.length || 0) + 1,
+      ...(payload && typeof payload === 'object' ? payload : {}),
+      is_default: Boolean(payload?.is_default),
+    };
+    state.addresses = [...(state.addresses || []), created];
+    return wrapData(created);
+  }
+
+  /* -------------------------------- Cura --------------------------------- */
+  if (verb === 'GET' && pathOnly === '/api/me') {
+    return wrapData(clone(state.curaMe));
+  }
+
+  if (verb === 'GET' && pathOnly === '/api/health-explanation/view') {
+    return wrapData(clone(state.curaHealthExplanation));
+  }
+
+  if (verb === 'POST' && pathOnly === '/api/voice/transcribe') {
+    return ok({
+      text: 'Please explain my latest blood markers in simple language.',
+      transcript: 'Please explain my latest blood markers in simple language.',
+    });
+  }
+
+  if (verb === 'POST' && pathOnly === '/api/chat/stream') {
+    return ok({
+      conversation_id: `demo-cura-${Date.now()}`,
+      text: 'This is a demo response from Cura. Your latest markers look mostly stable, with a few areas worth watching closely.',
+      suggestions: [
+        'What should I improve first?',
+        'Explain my metabolic age',
+      ],
+      done: true,
     });
   }
 

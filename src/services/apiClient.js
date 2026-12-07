@@ -151,8 +151,9 @@ const runRequest = async ({
   query,
   extraHeaders,
   accessToken,
+  baseUrl = BACKEND_BASE_URL,
 }) => {
-  const response = await fetch(`${BACKEND_BASE_URL}${path}${toQueryString(query)}`, {
+  const response = await fetch(`${baseUrl}${path}${toQueryString(query)}`, {
     method,
     headers: {
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
@@ -175,10 +176,13 @@ export const authorizedRequest = async (
     extraHeaders = {},
     requireAuth = true,
     missingAuthMessage = 'You are not logged in. Please login again.',
+    accessToken: accessTokenOverride = '',
+    isolateSession = false,
+    baseUrl,
   } = {}
 ) => {
   if (DEMO_MODE) {
-    if (requireAuth && !getAccessToken()) {
+    if (requireAuth && !(accessTokenOverride || getAccessToken())) {
       const detail = { reason: 'missing_access_token', path };
       logAuthError('Authorized request blocked', missingAuthMessage, detail);
       clearAuthTokens();
@@ -196,7 +200,8 @@ export const authorizedRequest = async (
 
   ensureBackendConfigured();
 
-  const initialAccessToken = requireAuth ? getAccessToken() : '';
+  const requestBaseUrl = (baseUrl || BACKEND_BASE_URL).replace(/\/+$/, '');
+  const initialAccessToken = requireAuth ? (accessTokenOverride || getAccessToken()) : '';
   if (requireAuth && !initialAccessToken) {
     const detail = { reason: 'missing_access_token', path };
     logAuthError('Authorized request blocked', missingAuthMessage, detail);
@@ -212,9 +217,10 @@ export const authorizedRequest = async (
     query,
     extraHeaders,
     accessToken: initialAccessToken,
+    baseUrl: requestBaseUrl,
   });
 
-  if (requireAuth && response.status === 401) {
+  if (requireAuth && response.status === 401 && !isolateSession) {
     try {
       const refreshedAccessToken = await refreshAccessToken();
       ({ response, parsedBody } = await runRequest({
@@ -224,6 +230,7 @@ export const authorizedRequest = async (
         query,
         extraHeaders,
         accessToken: refreshedAccessToken,
+        baseUrl: requestBaseUrl,
       }));
     } catch (refreshError) {
       if (refreshError instanceof SessionExpiredError) {
@@ -238,7 +245,7 @@ export const authorizedRequest = async (
   }
 
   if (!response.ok) {
-    if (requireAuth && response.status === 401) {
+    if (requireAuth && response.status === 401 && !isolateSession) {
       const detail = { path, status: 401, body: parsedBody };
       logAuthError('Unauthorized after token refresh', getErrorMessage(parsedBody), detail);
       clearAuthTokens();

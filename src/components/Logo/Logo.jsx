@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import brandLogo from '../../images/Cube/SuperShyft - white logo.webp';
-import brandLogoWhite from '../../images/Cube/SuperShyft - white logo.webp';
+import brandLogo from '../../images/Cube/SuperShyft - white logo.svg';
+import brandLogoWhite from '../../images/Cube/SuperShyft - white logo.svg';
 
 /**
  * Logo Component - Reusable logo with configurable size

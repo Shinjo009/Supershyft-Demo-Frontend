@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './DiseaseDetailPage.css';
 import lifestyleTick from '../../images/tick(lifestyle).svg';
 import { fetchLatestAssessmentReport } from '../../services/reportService';
@@ -132,7 +132,10 @@ const HealthRankInfoIcon = () => (
 
 const DiseaseDetailPage = ({ disease, onBack }) => {
   const riskStripRef = useRef(null);
+  const descriptionRef = useRef(null);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
+  const [isDescriptionTruncated, setIsDescriptionTruncated] = useState(false);
+  const [collapsedPreview, setCollapsedPreview] = useState(null);
   const [dotsAnimated, setDotsAnimated] = useState(false);
   const [riskStripWidth, setRiskStripWidth] = useState(0);
   const [animatedLifestyleLeftPercent, setAnimatedLifestyleLeftPercent] = useState(0);
@@ -245,7 +248,36 @@ const DiseaseDetailPage = ({ disease, onBack }) => {
     dotCenterPercents
   } = riskLayout;
 
-  const zoneBoundaryPercents = useMemo(() => [25, 50, 75], []);
+  // Place separators in the gap between the last dot of one zone and the first of the next
+  // (hardcoded 25/50/75 sits on a dot center and draws through it).
+  const zoneBoundaryPercents = useMemo(() => {
+    const boundaries = [25, 50, 75];
+    if (!Array.isArray(dotCenterPercents) || dotCenterPercents.length === 0) {
+      return boundaries;
+    }
+
+    return boundaries.map((boundary) => {
+      let leftCenter = null;
+      let rightCenter = null;
+
+      for (let index = 0; index < dotCenterPercents.length; index += 1) {
+        const center = dotCenterPercents[index];
+        if (center < boundary) {
+          leftCenter = center;
+        } else {
+          rightCenter = center;
+          break;
+        }
+      }
+
+      if (leftCenter != null && rightCenter != null) {
+        return (leftCenter + rightCenter) / 2;
+      }
+
+      return boundary;
+    });
+  }, [dotCenterPercents]);
+
   const zoneCenterPercents = useMemo(() => [12.5, 37.5, 62.5, 87.5], []);
 
   const currentZoneIndex = scoreZoneIndex;
@@ -342,6 +374,53 @@ const DiseaseDetailPage = ({ disease, onBack }) => {
   };
 
   const popupData = activeInfoPopup ? infoPopupContent[activeInfoPopup] : null;
+
+  useLayoutEffect(() => {
+    const element = descriptionRef.current;
+    if (!element || isDescriptionExpanded) {
+      setIsDescriptionTruncated(false);
+      setCollapsedPreview(null);
+      return;
+    }
+
+    const fullText = String(detailTopLine || '');
+    const fits = (value) => {
+      element.textContent = value;
+      return element.scrollHeight <= element.clientHeight + 1;
+    };
+
+    if (fits(fullText)) {
+      setIsDescriptionTruncated(false);
+      setCollapsedPreview(null);
+      element.textContent = fullText;
+      return;
+    }
+
+    setIsDescriptionTruncated(true);
+
+    let low = 0;
+    let high = fullText.length;
+    let best = 0;
+
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidate = fullText.slice(0, mid).replace(/\s+\S*$/, '').trimEnd();
+      if (!candidate) {
+        high = mid - 1;
+        continue;
+      }
+
+      if (fits(`${candidate} ...`)) {
+        best = candidate.length;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+
+    const preview = fullText.slice(0, best).replace(/\s+\S*$/, '').trimEnd();
+    setCollapsedPreview(preview || fullText.slice(0, Math.max(0, best)).trimEnd());
+  }, [detailTopLine, isDescriptionExpanded]);
 
   useEffect(() => {
     let isActive = true;
@@ -652,14 +731,21 @@ const DiseaseDetailPage = ({ disease, onBack }) => {
       <section className="disease-detail-description-section">
         <button
           type="button"
-          className="disease-detail-description-toggle"
+          className={`disease-detail-description${isDescriptionExpanded ? ' disease-detail-description--expanded' : ''}`}
           onClick={() => setIsDescriptionExpanded((prev) => !prev)}
           aria-expanded={isDescriptionExpanded}
-          aria-label="Toggle full description"
+          aria-label={isDescriptionExpanded ? 'Collapse description' : 'Expand description'}
         >
-          <p className={`disease-detail-description ${isDescriptionExpanded ? 'expanded' : ''}`}>
-            {detailTopLine}
-          </p>
+          <span ref={descriptionRef} className="disease-detail-description__text">
+            {isDescriptionExpanded || !collapsedPreview ? (
+              detailTopLine
+            ) : (
+              <>
+                {collapsedPreview}
+                <span className="disease-detail-description-dots">{' ...'}</span>
+              </>
+            )}
+          </span>
         </button>
       </section>
 

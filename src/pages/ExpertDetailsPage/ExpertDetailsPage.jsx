@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import './ExpertDetailsPage.css';
-import priorityDoctorImage from '../../images/im2 2.webp';
-import holisticNutritionImage from '../../images/im6 2.webp';
-import supercareBackground from '../../images/Supercare_BG.webp';
+import priorityDoctorImage from '../../images/im2 2.svg';
+import holisticNutritionImage from '../../images/im6 2.svg';
+import supercareBackground from '../../images/Supercare_BG.svg';
 
 const BackIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

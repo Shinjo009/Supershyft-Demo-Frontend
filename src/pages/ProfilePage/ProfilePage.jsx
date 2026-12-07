@@ -10,7 +10,6 @@ import settingsIcon from '../../images/Settings.svg';
 import policyIcon from '../../images/Policy.svg';
 import proPhoneIcon from '../../images/Pro-Phone.svg';
 import proMailIcon from '../../images/Pro-Mail.svg';
-import proLocIcon from '../../images/Pro-Loc.svg';
 import proGenAgeIcon from '../../images/Pro-GenAge.svg';
 import { switchAccount } from '../../services/authService';
 import { getMyProfile, invalidateMyProfileCache } from '../../services/profileService';
@@ -18,9 +17,9 @@ import { getMyProfiles, invalidateMyProfilesCache, unlinkMyProfile } from '../..
 import { clearReportRequestCache, clearStoredLatestAssessmentId } from '../../services/reportService';
 import { clearAuthTokens, extractTokensFromResponse, saveAuthTokens } from '../../utils/authStorage';
 import { isSessionAuthError, logAuthError } from '../../utils/sessionAuth';
-import { formatProfileAddressDisplay } from '../../utils/profileAddress';
 import {
   isPrimaryAccountProfile,
+  normalizeProfilePhone,
   resolveDisplayEmail,
   resolvePrimaryLinkedProfile,
   savePrimaryAccountContact,
@@ -34,9 +33,11 @@ import {
 const ProfilePage = ({
   onBack,
   onOpenReports,
-  onOpenNutrition,
+  onOpenHealthAssessment,
+  onOpenCura,
   onOpenCustomerSupport,
   onOpenAllAppointments,
+  onOpenAddresses,
   onOpenAddAccount,
   onOpenEditProfile,
   onOpenFaq,
@@ -170,12 +171,12 @@ const ProfilePage = ({
   }, [profile?.age, profile?.date_of_birth]);
 
   const fullName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim() || 'User';
-  const phoneText = profile?.phone ? `+91 ${profile.phone}` : '-';
+  const normalizedPhone = normalizeProfilePhone(profile?.phone);
+  const phoneText = normalizedPhone ? `+91 ${normalizedPhone}` : '-';
   const emailText = useMemo(
     () => resolveDisplayEmail(profile, linkedProfiles) || '-',
     [profile, linkedProfiles],
   );
-  const locationText = formatProfileAddressDisplay(profile);
   const genderText = profile?.gender
     ? `${String(profile.gender).charAt(0).toUpperCase()}${String(profile.gender).slice(1)}`
     : '';
@@ -388,10 +389,6 @@ const ProfilePage = ({
                 <span>{emailText}</span>
               </div>
             ) : null}
-            <div className="profile-page__contact-item profile-page__contact-item--location">
-              <img src={proLocIcon} alt="" aria-hidden="true" />
-              <span>{locationText}</span>
-            </div>
           </div>
 
           <div className="profile-page__section-divider profile-page__section-divider--after-contacts" />
@@ -475,8 +472,19 @@ const ProfilePage = ({
                   <path d="M0.75 6.75L3.75 3.75L0.75 0.75" stroke="#9A9A9A" strokeOpacity="0.5" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              <button type="button" className="profile-page__menu-sub-item" onClick={onOpenNutrition}>
-                <span>Nutrition</span>
+              <button
+                type="button"
+                className="profile-page__menu-sub-item"
+                onClick={onOpenHealthAssessment}
+                data-tour="profile-health-assessments"
+              >
+                <span data-tour="profile-health-assessments-text">Health Assessments</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="5" height="8" viewBox="0 0 5 8" fill="none" aria-hidden="true">
+                  <path d="M0.75 6.75L3.75 3.75L0.75 0.75" stroke="#9A9A9A" strokeOpacity="0.5" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <button type="button" className="profile-page__menu-sub-item" onClick={onOpenCura}>
+                <span>Cura</span>
                 <svg xmlns="http://www.w3.org/2000/svg" width="5" height="8" viewBox="0 0 5 8" fill="none" aria-hidden="true">
                   <path d="M0.75 6.75L3.75 3.75L0.75 0.75" stroke="#9A9A9A" strokeOpacity="0.5" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -517,6 +525,12 @@ const ProfilePage = ({
             <div className="profile-page__menu-sub-list">
               <button type="button" className="profile-page__menu-sub-item" onClick={onOpenAllAppointments} data-tour="profile-all-appointments">
                 <span data-tour="profile-all-appointments-text">All Appointments</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="5" height="8" viewBox="0 0 5 8" fill="none" aria-hidden="true">
+                  <path d="M0.75 6.75L3.75 3.75L0.75 0.75" stroke="#9A9A9A" strokeOpacity="0.5" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <button type="button" className="profile-page__menu-sub-item" onClick={onOpenAddresses}>
+                <span>Addresses</span>
                 <svg xmlns="http://www.w3.org/2000/svg" width="5" height="8" viewBox="0 0 5 8" fill="none" aria-hidden="true">
                   <path d="M0.75 6.75L3.75 3.75L0.75 0.75" stroke="#9A9A9A" strokeOpacity="0.5" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>

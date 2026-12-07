@@ -1,13 +1,12 @@
 import React from 'react';
-import supershyftCoreCardBg from '../../images/PackagesPage/supershyft-core-card-bg.webp';
-import supershyftCorePlusCardBg from '../../images/PackagesPage/supershyft-core-plus-card-bg.webp';
+import supershyftCoreCardBg from '../../images/PackagesPage/supershyft-core-card-bg.png';
+import supershyftCorePlusCardBg from '../../images/PackagesPage/supershyft-core-plus-card-bg.png';
 import elitePerformanceGradient from '../../images/PackagesPage/Gradient.svg';
 import { getComplimentaryConsultationContent } from '../../utils/complimentaryConsultation';
 import {
-  ComplimentaryConsultationPromoIcon,
   getPopularGenderBadges,
   normalizePackageTitle,
-  PackageFaceCardMetrics,
+  PackageFaceCardDetails,
   PackageFaceCardPricing,
   PackageFaceCardTitleRow,
 } from './PackageFaceCard';
@@ -64,22 +63,13 @@ const SupershyftCorePackageCard = ({
       }}
     >
       <div className="packages-card__elite-photo" aria-hidden="true">
-        <img src={cardBg} alt="" className="packages-card__elite-photo-image" loading="lazy" decoding="async" />
+        <img src={cardBg} alt="" className="packages-card__elite-photo-image" />
       </div>
       <div
         className="packages-card__elite-gradient"
         style={{ backgroundImage: `url(${elitePerformanceGradient})` }}
         aria-hidden="true"
       />
-
-      {consultation ? (
-        <div className="packages-card__elite-promo">
-          <span className="packages-card__elite-promo-icon-wrap" aria-hidden="true">
-            <ComplimentaryConsultationPromoIcon />
-          </span>
-          <span className="packages-card__elite-promo-label">{consultation.topPillLabel}</span>
-        </div>
-      ) : null}
 
       <div className="packages-card__elite-content">
         <div className="packages-card__elite-margin">
@@ -104,7 +94,7 @@ const SupershyftCorePackageCard = ({
               </div>
             </div>
 
-            <PackageFaceCardMetrics metrics={pkg.metrics} />
+            <PackageFaceCardDetails pkg={pkg} consultation={consultation} />
 
             <div className="packages-card__elite-footer">
               <PackageFaceCardPricing pricing={pkg.pricing} />
@@ -116,7 +106,7 @@ const SupershyftCorePackageCard = ({
                   onBook?.();
                 }}
               >
-                View Plan
+                Book
               </button>
             </div>
           </div>

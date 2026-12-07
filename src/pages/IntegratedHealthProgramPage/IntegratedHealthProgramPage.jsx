@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './IntegratedHealthProgramPage.css';
 import '../ExpertDetailsPage/ExpertDetailsPage.css';
-import doctorAvatar from '../../images/doc.webp';
-import nutritionistAvatar from '../../images/nutritionist.webp';
+import doctorAvatar from '../../images/doc.svg';
+import nutritionistAvatar from '../../images/nutritionist.svg';
 import sarahPhoto from '../../images/sarah.svg';
 import lizzyPhoto from '../../images/sarah.svg';
 import verifiedBadge from '../../images/verified.svg';

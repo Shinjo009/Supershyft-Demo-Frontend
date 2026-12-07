@@ -1,6 +1,6 @@
 .nutrition-page {
   min-height: 100vh;
-  padding: var(--app-page-pad-top) 0 140px 0;
+  padding: 20px 0 140px 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -12,7 +12,7 @@
   gap: 8px;
   width: 100%;
   position: relative;
-  top: 0;
+  top: 20px;
   height: 56px;
   padding: 0 16px;
   box-sizing: border-box;

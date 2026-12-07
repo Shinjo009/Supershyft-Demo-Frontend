@@ -1,6 +1,6 @@
 import React from 'react';
-import oncocareFemaleCardBg from '../../images/PackagesPage/oncocare-female-card-bg.webp';
-import oncocareMaleCardBg from '../../images/PackagesPage/oncocare-male-card-bg.webp';
+import oncocareFemaleCardBg from '../../images/PackagesPage/oncocare-female-card-bg.png';
+import oncocareMaleCardBg from '../../images/PackagesPage/oncocare-male-card-bg.png';
 import PackageFaceCard, {
   getPackageTitle,
   getPopularGenderBadges,

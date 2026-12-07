@@ -9,7 +9,7 @@
   left: 0;
   right: 0;
   z-index: 68;
-  padding: var(--app-page-pad-top) 16px 0;
+  padding: 39px 16px 0;
   box-sizing: border-box;
   background: linear-gradient(180deg, rgba(6, 20, 27, 0.46) 0%, rgba(6, 20, 27, 0.3) 70%, rgba(6, 20, 27, 0) 100%);
   backdrop-filter: blur(12px);
@@ -21,8 +21,7 @@
   width: 100%;
   min-height: 100%;
   box-sizing: border-box;
-  /* Bottom clears fixed book bar (~82px) with a tight buffer — avoid large empty scroll gap */
-  padding: calc(140px + var(--app-page-pad-top)) 16px 88px;
+  padding: 179px 16px 130px;
   overflow-y: auto;
 }
 
@@ -827,7 +826,7 @@
 
 .package-details-page__faq-section {
   margin-top: 20px;
-  padding-bottom: 4px;
+  padding-bottom: 24px;
 }
 
 .package-details-page__faq-title {
@@ -887,10 +886,6 @@
   margin: 12px 0;
   height: 1px;
   background: rgba(153, 153, 153, 0.25);
-}
-
-.package-details-page__faq-item:last-child .package-details-page__faq-divider {
-  display: none;
 }
 
 .package-details-page__book-bar {
@@ -1358,12 +1353,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 20px;
-  padding: 2px 10px;
+  min-height: 22px;
+  padding: 3px 10px;
   border-radius: 30px;
-  border: 0.5px solid #c4c4c4;
+  /* 0.5px hairlines clip on many phone GPUs; keep a full 1px ring */
+  border: 1px solid #c4c4c4;
   background: transparent;
   box-sizing: border-box;
+  -webkit-appearance: none;
+  transform: translateZ(0);
 }
 
 .package-details-page__test-pill span {
@@ -1372,7 +1370,7 @@
   font-size: 12px;
   font-style: normal;
   font-weight: 400;
-  line-height: normal;
+  line-height: 16px;
   white-space: nowrap;
 }
 

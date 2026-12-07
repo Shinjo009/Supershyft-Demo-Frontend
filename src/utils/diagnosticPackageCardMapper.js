@@ -111,37 +111,7 @@ export const formatReportDurationHours = (hours) => {
   return `${value} hrs`;
 };
 
-const toShortFastingLabel = (text) => {
-  const value = normalizeText(text);
-  if (!value) {
-    return null;
-  }
-
-  const rangeMatch = value.match(/(\d+)\s*[-–to]+\s*(\d+)\s*(?:hrs?|hours?)?/i);
-  if (rangeMatch) {
-    return `${rangeMatch[1]}-${rangeMatch[2]} hrs`;
-  }
-
-  const singleMatch = value.match(/(\d+)\s*(?:hrs?|hours?)/i);
-  if (singleMatch) {
-    return `${singleMatch[1]} hrs`;
-  }
-
-  // Card metrics row cannot fit long preparation copy.
-  if (value.length > 14) {
-    return null;
-  }
-
-  return value;
-};
-
 export const extractFastingLabel = (pkg) => {
-  const directValue = pkg?.fasting_hours ?? pkg?.fasting_duration ?? pkg?.fasting;
-  const directShort = toShortFastingLabel(directValue);
-  if (directShort) {
-    return directShort;
-  }
-
   const preparations = Array.isArray(pkg?.preparations) ? pkg.preparations : [];
   const fastingPrep = preparations.find((item) => (
     /fast/i.test(normalizeText(item?.preparation_title))
@@ -152,12 +122,15 @@ export const extractFastingLabel = (pkg) => {
       ? fastingPrep.steps.map((step) => normalizeText(step)).filter(Boolean)
       : [];
 
-    for (const step of steps) {
-      const short = toShortFastingLabel(step);
-      if (short) {
-        return short;
-      }
+    if (steps.length > 0) {
+      return steps.join(', ');
     }
+  }
+
+  const directValue = pkg?.fasting_hours ?? pkg?.fasting_duration ?? pkg?.fasting;
+  const directText = normalizeText(directValue);
+  if (directText) {
+    return directText;
   }
 
   return MISSING_VALUE;

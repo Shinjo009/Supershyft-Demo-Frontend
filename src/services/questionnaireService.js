@@ -54,14 +54,31 @@ const getAssessmentInstanceId = (assessment) => {
 };
 
 /**
- * Prefer Metsights Pro/Basic over FitPrint — only compares rows that share the same engagement_id.
+ * Prefer Metsights Pro/Essentials over FitPrint — only compares rows that share the same engagement_id.
  */
-const normalizePackageCode = (row) => String(row?.package_code || row?.packageCode || '').trim()
+const normalizePackageCode = (row) => String(
+  row?.package_code || row?.packageCode || row?.assessment?.package_code || '',
+).trim()
   .toUpperCase()
   .replace(/\s+/g, '_');
 
+/** Package codes from `/assessments/me` that must never win as “latest”. */
+const IGNORED_ASSESSMENTS_ME_PACKAGE_CODES = new Set(['VIFC']);
+
+const isIgnoredAssessmentsMePackage = (row) => (
+  IGNORED_ASSESSMENTS_ME_PACKAGE_CODES.has(normalizePackageCode(row))
+);
+
+const withoutIgnoredAssessmentsMePackages = (rows) => (
+  (Array.isArray(rows) ? rows : []).filter((row) => !isIgnoredAssessmentsMePackage(row))
+);
+
 const getPackagePriorityTier = (row) => {
   const code = normalizePackageCode(row);
+
+  if (isIgnoredAssessmentsMePackage(row)) {
+    return -1;
+  }
 
   const isFitPrint = code === 'MY_FITNESS_PRINT'
     || code.includes('FITPRINT')
@@ -71,7 +88,13 @@ const getPackagePriorityTier = (row) => {
     return 3;
   }
 
-  if (code === 'METSIGHTS_BASIC' || (code.includes('METSIGHTS') && code.includes('BASIC'))) {
+  // Essentials replaced Basic; keep Basic match for any legacy assessment rows.
+  if (
+    code === 'METSIGHTS_ESSENTIALS'
+    || (code.includes('METSIGHTS') && code.includes('ESSENTIALS'))
+    || code === 'METSIGHTS_BASIC'
+    || (code.includes('METSIGHTS') && code.includes('BASIC'))
+  ) {
     return 2;
   }
 
@@ -387,7 +410,7 @@ export const mapCategoryToRouteId = (category) => {
   return '';
 };
 
-const routeOrder = ['anthropometry', 'family-history', 'lifestyle-habits', 'nutrition-log', 'vitals'];
+const routeOrder = ['family-history', 'lifestyle-habits', 'nutrition-log', 'anthropometry', 'vitals'];
 
 const sortCategories = (categories) => {
   return [...categories].sort((a, b) => {
@@ -461,7 +484,7 @@ const pickAssessmentRowForCategoryDraftCheck = (assessments) => (
 
 const extractAssessmentsFromListPayload = (payload) => {
   if (Array.isArray(payload)) {
-    return payload;
+    return withoutIgnoredAssessmentsMePackages(payload);
   }
 
   if (!payload || typeof payload !== 'object') {
@@ -469,23 +492,27 @@ const extractAssessmentsFromListPayload = (payload) => {
   }
 
   if (Array.isArray(payload.items)) {
-    return payload.items;
+    return withoutIgnoredAssessmentsMePackages(payload.items);
   }
 
   if (Array.isArray(payload.results)) {
-    return payload.results;
+    return withoutIgnoredAssessmentsMePackages(payload.results);
   }
 
   if (Array.isArray(payload.rows)) {
-    return payload.rows;
+    return withoutIgnoredAssessmentsMePackages(payload.rows);
   }
 
   if (Array.isArray(payload.data?.items)) {
-    return payload.data.items;
+    return withoutIgnoredAssessmentsMePackages(payload.data.items);
   }
 
   if (Array.isArray(payload.data?.results)) {
-    return payload.data.results;
+    return withoutIgnoredAssessmentsMePackages(payload.data.results);
+  }
+
+  if (Array.isArray(payload.data)) {
+    return withoutIgnoredAssessmentsMePackages(payload.data);
   }
 
   return [];
@@ -505,8 +532,26 @@ export const getAssessmentStatus = (assessmentInstanceId, { categoryOf = 'supers
   return authorizedGet(`/assessments/${id}/status`, { category_of: categoryOfValue });
 };
 
-export const getCategoryQuestionnaire = (assessmentInstanceId, categoryId) => {
-  return authorizedGet(`/questionnaire/${assessmentInstanceId}/category/${categoryId}`);
+const VALID_QUESTION_FILTERS = new Set(['all', 'answered', 'unanswered']);
+
+/**
+ * GET /questionnaire/{assessment_instance_id}/category/{category_id}
+ * @param {number} assessmentInstanceId
+ * @param {number} categoryId
+ * @param {{ question?: 'all' | 'answered' | 'unanswered' }} [options]
+ *   Filter by answer state. Frontend default is `all` so draft/full flows keep answered rows;
+ *   Health Span / FitPrint catch-up should pass `unanswered` for remaining questions.
+ */
+export const getCategoryQuestionnaire = (
+  assessmentInstanceId,
+  categoryId,
+  { question = 'all' } = {},
+) => {
+  const filter = String(question || 'all').trim().toLowerCase();
+  const questionFilter = VALID_QUESTION_FILTERS.has(filter) ? filter : 'all';
+  return authorizedGet(`/questionnaire/${assessmentInstanceId}/category/${categoryId}`, {
+    question: questionFilter,
+  });
 };
 
 const FH_FAMILY_DRAFT_CACHE_TTL_MS = 90_000;
@@ -573,6 +618,7 @@ async function fetchHasFamilyHistoryQuestionnaireDraftUncached() {
   const questionnairePayload = await getCategoryQuestionnaire(
     categoryAssessmentInstanceId,
     categoryId,
+    { question: 'answered' },
   );
   const questions = extractQuestionsFromCategoryPayload(questionnairePayload);
   const responses = extractResponsesFromCategoryPayload(questionnairePayload, questions);
@@ -678,6 +724,7 @@ async function fetchHasNutritionLogQuestionnaireDraftUncached() {
   const questionnairePayload = await getCategoryQuestionnaire(
     categoryAssessmentInstanceId,
     categoryId,
+    { question: 'answered' },
   );
   const questions = extractQuestionsFromCategoryPayload(questionnairePayload);
   const responses = extractResponsesFromCategoryPayload(questionnairePayload, questions);
@@ -772,17 +819,20 @@ const resolveMetsightsSubmitIds = (targets, assessments = []) => {
 };
 
 /**
- * Build 3 submit calls on Metsights Pro (or Basic fallback) and 1 on FitPrint Full when present.
+ * Build 3 submit calls on Metsights Pro (or Essentials fallback) and 1 on FitPrint Full when present.
+ * Used by the full health questionnaire (camp/B2B) — not the Health Span / FitPrint gap flow.
  * Instance ids come from `/assessments/me` — never the generic path instance id.
  */
-const collectMetsightsSubmitJobs = (targets, assessments = []) => {
+const collectMetsightsSubmitJobs = (targets, assessments = [], { excludeVitals = false } = {}) => {
   const { metsightsProId, fitprintFullId } = resolveMetsightsSubmitIds(targets, assessments);
   const jobs = [];
 
   if (metsightsProId) {
     jobs.push({ assessmentInstanceId: metsightsProId, category: 'physical-measurement' });
     jobs.push({ assessmentInstanceId: metsightsProId, category: 'diet-lifestyle-parameters' });
-    jobs.push({ assessmentInstanceId: metsightsProId, category: 'vitals' });
+    if (!excludeVitals) {
+      jobs.push({ assessmentInstanceId: metsightsProId, category: 'vitals' });
+    }
   }
 
   if (fitprintFullId) {
@@ -792,12 +842,52 @@ const collectMetsightsSubmitJobs = (targets, assessments = []) => {
   return jobs;
 };
 
+/**
+ * Health Span Index / FitPrint gap finalize — push only to the FitPrint assessment via
+ * POST /assessments/{fitprintId}/submit (no questionnaire PUT mirror onto FitPrint).
+ */
+const collectFitprintGapSubmitJobs = (targets, assessments = []) => {
+  const { fitprintFullId } = resolveMetsightsSubmitIds(targets, assessments);
+  const fromTargets = Number(targets?.fitprintAssessmentId);
+  const fitprintId = fitprintFullId
+    || (Number.isFinite(fromTargets) && fromTargets > 0 ? fromTargets : null);
+
+  if (!fitprintId) {
+    return [];
+  }
+
+  return [{ assessmentInstanceId: fitprintId, category: 'fitness-parameters' }];
+};
+
+/** FitPrint Full instance on the same engagement as the gap Basic/Pro assessment (or null). */
+export const resolveFitprintAssessmentIdForGap = async (gapAssessmentInstanceId) => {
+  const gapId = Number(gapAssessmentInstanceId);
+  if (!Number.isFinite(gapId) || gapId <= 0) {
+    return null;
+  }
+
+  const assessmentsPayload = await listMyAssessments(1, 50);
+  const assessments = extractAssessmentsFromListPayload(assessmentsPayload);
+  const engagementId = resolveEngagementIdFromAssessmentId(assessments, gapId);
+  const targets = engagementId
+    ? resolveAssessmentSubmitTargetsForEngagementId(assessments, engagementId)
+    : resolveAssessmentSubmitTargetsFromRows(assessments);
+  const { fitprintFullId } = resolveMetsightsSubmitIds(targets || {}, assessments);
+  const fromTargets = Number(targets?.fitprintAssessmentId);
+  const fitprintId = fitprintFullId
+    || (Number.isFinite(fromTargets) && fromTargets > 0 ? fromTargets : null);
+  return fitprintId;
+};
+
 const submitMetsightsCategoryJobs = async (jobs = []) => {
   let lastResult = null;
   for (const job of jobs) {
     lastResult = await submitAssessmentInstance(job.assessmentInstanceId, {
       category: job.category,
     });
+    if (String(job.category || '').trim().toLowerCase() === 'fitness-parameters') {
+      markFitprintGapQuestionnaireSubmitted(job.assessmentInstanceId);
+    }
   }
   return lastResult;
 };
@@ -821,17 +911,17 @@ const isAssessmentAlreadyCompletedError = (error) => {
 };
 
 /** Resolve latest-engagement submit targets and POST submit (3 or 4 Metsights strategy calls). */
-export const submitLatestEngagementAssessment = async () => {
+export const submitLatestEngagementAssessment = async ({ excludeVitals = false } = {}) => {
   const assessmentsPayload = await listMyAssessments(1, 50);
   const assessments = extractAssessmentsFromListPayload(assessmentsPayload);
   const targets = resolveAssessmentSubmitTargetsFromRows(assessments);
   const { metsightsProId } = resolveMetsightsSubmitIds(targets, assessments);
 
   if (!metsightsProId) {
-    throw new Error('No Metsights Pro assessment is available to submit.');
+    throw new Error('No Metsights Pro or Essentials assessment is available to submit.');
   }
 
-  const jobs = collectMetsightsSubmitJobs(targets, assessments);
+  const jobs = collectMetsightsSubmitJobs(targets, assessments, { excludeVitals });
 
   if (jobs.length === 0) {
     throw new Error('No Metsights questionnaire categories are available to submit.');
@@ -843,7 +933,9 @@ export const submitLatestEngagementAssessment = async () => {
 };
 
 /**
- * Finalize FitPrint gap / catch-up questionnaire — POST submit (3 or 4 Metsights strategy calls).
+ * Finalize Health Span Index / FitPrint gap questionnaire —
+ * POST /assessments/{fitprintId}/submit with fitness-parameters only.
+ * Draft answers stay on Basic/Pro; backend merges engagement responses when pushing.
  */
 export const submitFitprintGapQuestionnaire = async (gapAssessmentInstanceId) => {
   const gapId = Number(gapAssessmentInstanceId);
@@ -882,10 +974,10 @@ export const submitFitprintGapQuestionnaire = async (gapAssessmentInstanceId) =>
     await assertGapQuestionnaireReadyForMetsightsSubmit(basicProIdForValidation);
   }
 
-  const jobs = collectMetsightsSubmitJobs(targets, assessments);
+  const jobs = collectFitprintGapSubmitJobs(targets, assessments);
 
   if (jobs.length === 0) {
-    throw new Error('No Metsights questionnaire categories are available to submit.');
+    throw new Error('No FitPrint assessment is available to submit. Assign FitPrint on this engagement first.');
   }
 
   try {
@@ -895,6 +987,11 @@ export const submitFitprintGapQuestionnaire = async (gapAssessmentInstanceId) =>
   } catch (error) {
     if (isAssessmentAlreadyCompletedError(error)) {
       markHealthQuestionnaireSubmittedFromTargets(assessments, targets);
+      jobs.forEach((job) => {
+        if (String(job.category || '').trim().toLowerCase() === 'fitness-parameters') {
+          markFitprintGapQuestionnaireSubmitted(job.assessmentInstanceId);
+        }
+      });
       return { message: 'Assessment already submitted' };
     }
     const message = String(error?.message || error || '');
@@ -930,7 +1027,7 @@ export const isQuestionnaireQuestionUnanswered = (question) => {
   return isEmptyAnswer(answer);
 };
 
-export const loadQuestionnaireContext = async () => {
+export const loadQuestionnaireContext = async ({ question = 'all' } = {}) => {
   const assessmentsPayload = await listMyAssessments(1, 50);
   const assessments = extractAssessmentsFromListPayload(assessmentsPayload);
   const latestAssessment = pickAssessmentRowForCategoryDraftCheck(assessments);
@@ -967,7 +1064,11 @@ export const loadQuestionnaireContext = async () => {
   const questionEntries = await Promise.all(
     categories.map(async (category) => {
       const categoryAssessmentInstanceId = Number(category?.assessment_instance_id || assessmentInstanceId);
-      const questionnairePayload = await getCategoryQuestionnaire(categoryAssessmentInstanceId, category.category_id);
+      const questionnairePayload = await getCategoryQuestionnaire(
+        categoryAssessmentInstanceId,
+        category.category_id,
+        { question },
+      );
       const questions = extractQuestionsFromCategoryPayload(questionnairePayload);
       const responses = extractResponsesFromCategoryPayload(questionnairePayload, questions);
       return [String(category.category_id), { questions, responses }];
@@ -989,14 +1090,22 @@ export const loadQuestionnaireContext = async () => {
     categories,
     questionsByCategoryId,
     responsesByCategoryId,
+    questionFilter: question,
   };
 };
 
 /**
  * Same as {@link loadQuestionnaireContext} but for a specific assessment instance (e.g. completed Basic/Pro
- * when filling gaps before FitPrint).
+ * when filling gaps before FitPrint / Health Span Index).
+ * @param {number} assessmentInstanceId
+ * @param {{ question?: 'all' | 'answered' | 'unanswered' }} [options]
+ *   When `question` is `unanswered` (Health Span remaining questions), also loads answered drafts
+ *   into `responsesByCategoryId` / `contextQuestionsByCategoryId` so visibility rules still resolve.
  */
-export const loadQuestionnaireContextForAssessmentInstance = async (assessmentInstanceId) => {
+export const loadQuestionnaireContextForAssessmentInstance = async (
+  assessmentInstanceId,
+  { question = 'all' } = {},
+) => {
   const id = Number(assessmentInstanceId);
   if (!Number.isFinite(id) || id <= 0) {
     throw new Error('Invalid assessment instance id.');
@@ -1031,23 +1140,59 @@ export const loadQuestionnaireContextForAssessmentInstance = async (assessmentIn
     .filter((category) => Number(category?.category_id || 0) > 0);
 
   const categories = sortCategories(categoriesWithRoute);
+  const questionFilter = String(question || 'all').trim().toLowerCase();
+  const loadUnansweredWithContext = questionFilter === 'unanswered';
 
   const questionEntries = await Promise.all(
     categories.map(async (category) => {
       const categoryAssessmentInstanceId = Number(category?.assessment_instance_id || id);
-      const questionnairePayload = await getCategoryQuestionnaire(categoryAssessmentInstanceId, category.category_id);
+      const categoryId = category.category_id;
+
+      if (loadUnansweredWithContext) {
+        const [unansweredPayload, answeredPayload] = await Promise.all([
+          getCategoryQuestionnaire(categoryAssessmentInstanceId, categoryId, {
+            question: 'unanswered',
+          }),
+          getCategoryQuestionnaire(categoryAssessmentInstanceId, categoryId, {
+            question: 'answered',
+          }),
+        ]);
+        const unansweredQuestions = extractQuestionsFromCategoryPayload(unansweredPayload);
+        const answeredQuestions = extractQuestionsFromCategoryPayload(answeredPayload);
+        const responses = extractResponsesFromCategoryPayload(answeredPayload, answeredQuestions);
+        const contextById = new Map();
+        [...answeredQuestions, ...unansweredQuestions].forEach((q) => {
+          const qid = Number(q?.question_id || q?.id || 0);
+          if (qid > 0 && !contextById.has(qid)) {
+            contextById.set(qid, q);
+          }
+        });
+        return [String(categoryId), {
+          questions: unansweredQuestions,
+          responses,
+          contextQuestions: Array.from(contextById.values()),
+        }];
+      }
+
+      const questionnairePayload = await getCategoryQuestionnaire(
+        categoryAssessmentInstanceId,
+        categoryId,
+        { question: questionFilter },
+      );
       const questions = extractQuestionsFromCategoryPayload(questionnairePayload);
       const responses = extractResponsesFromCategoryPayload(questionnairePayload, questions);
-      return [String(category.category_id), { questions, responses }];
+      return [String(categoryId), { questions, responses, contextQuestions: questions }];
     })
   );
 
   const questionsByCategoryId = {};
   const responsesByCategoryId = {};
+  const contextQuestionsByCategoryId = {};
 
   for (const [categoryId, entry] of questionEntries) {
     questionsByCategoryId[categoryId] = entry.questions;
     responsesByCategoryId[categoryId] = entry.responses;
+    contextQuestionsByCategoryId[categoryId] = entry.contextQuestions || entry.questions;
   }
 
   return {
@@ -1056,6 +1201,8 @@ export const loadQuestionnaireContextForAssessmentInstance = async (assessmentIn
     categories,
     questionsByCategoryId,
     responsesByCategoryId,
+    contextQuestionsByCategoryId,
+    questionFilter: questionFilter,
   };
 };
 
@@ -1102,6 +1249,51 @@ const isCategoryStatusFinalized = (status) => {
   return normalized === 'complete' || normalized === 'completed' || normalized === 'submitted';
 };
 
+/**
+ * True when FitPrint Full fitness-parameters was actually pushed.
+ *
+ * Do not use SuperShyft category completeness. Draft answers live on Basic/Pro;
+ * POST /assessments/{fitprintId}/submit merges engagement responses for the
+ * Metsights push, then is_category_complete() only looks at the FitPrint
+ * instance — so fitness-parameters often stays `incomplete` after a successful
+ * submit. A stale anthropometry `complete` on FitPrint also must not count.
+ */
+export const isFitprintAssessmentSubmitConfirmed = async (
+  fitprintAssessmentInstanceId,
+  { instanceStatus } = {},
+) => {
+  const id = Number(fitprintAssessmentInstanceId);
+  if (!Number.isFinite(id) || id <= 0) {
+    return false;
+  }
+
+  if (isFitprintFitnessParametersSubmittedLocally(id)) {
+    return true;
+  }
+
+  const instanceNormalized = normalizeCategoryStatus(instanceStatus);
+  if (instanceNormalized === 'completed' || instanceNormalized === 'complete') {
+    return true;
+  }
+
+  try {
+    const metsightsStatus = await getAssessmentStatus(id, { categoryOf: 'metsights' });
+    const metsightsCategories = extractCategoriesFromAssessmentStatus(metsightsStatus)
+      .map((category) => ({
+        category_key: String(category?.category_key || category?.key || '').trim().toLowerCase(),
+        status: normalizeCategoryStatus(category?.status || category?.category_status),
+      }));
+
+    const fitnessCategory = metsightsCategories.find((category) => (
+      category.category_key === 'fitness-parameters'
+      || category.category_key.includes('fitness')
+    ));
+    return Boolean(fitnessCategory && isCategoryStatusFinalized(fitnessCategory.status));
+  } catch {
+    return false;
+  }
+};
+
 const normalizeQuestionnaireCategoriesFromStatus = (statusPayload, fallbackAssessmentInstanceId) => {
   const fallbackId = Number(fallbackAssessmentInstanceId);
   return sortCategories(
@@ -1143,6 +1335,31 @@ const isQuestionnaireFinalizedFromStatusApi = async (assessmentInstanceId) => {
       return false;
     }
     return questionnaireCategories.every((category) => isCategoryStatusFinalized(category.status));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * B2B questionnaire CTAs: true when any non-Vitals section is still incomplete.
+ * Vitals-only incomplete does not count. Fail closed (false) on empty/error.
+ */
+export const hasIncompleteNonVitalsQuestionnaireSection = async (assessmentInstanceId) => {
+  const id = Number(assessmentInstanceId);
+  if (!Number.isFinite(id) || id <= 0) {
+    return false;
+  }
+
+  try {
+    const statusPayload = await getAssessmentStatus(id, { categoryOf: 'supershyft' });
+    const questionnaireCategories = normalizeQuestionnaireCategoriesFromStatus(statusPayload, id);
+    if (questionnaireCategories.length === 0) {
+      return false;
+    }
+    return questionnaireCategories.some((category) => (
+      category.routeId !== 'vitals'
+      && !isCategoryStatusFinalized(category.status)
+    ));
   } catch {
     return false;
   }
@@ -1347,20 +1564,59 @@ export const hasSubmittedHealthQuestionnaire = async (options = {}) => {
 
 /** Session flag: FitPrint-gap questionnaire was submitted; home shows “reports preparing” until HSI unlocks. */
 export const FITPRINT_GAP_QUESTIONNAIRE_SUBMITTED_SESSION_KEY = 'ss_fitprint_gap_questionnaire_submitted';
+/** FitPrint instance ids that successfully POSTed fitness-parameters (survives refresh). */
+const FITPRINT_FITNESS_SUBMITTED_IDS_KEY = 'ss_fitprint_fitness_parameters_submitted_ids';
 
-export function markFitprintGapQuestionnaireSubmitted() {
+const readFitprintFitnessSubmittedIds = () => {
+  try {
+    const raw = localStorage.getItem(FITPRINT_FITNESS_SUBMITTED_IDS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(
+      (Array.isArray(parsed) ? parsed : [])
+        .map((value) => Number(value))
+        .filter((id) => Number.isFinite(id) && id > 0),
+    );
+  } catch {
+    return new Set();
+  }
+};
+
+const writeFitprintFitnessSubmittedIds = (ids) => {
+  try {
+    localStorage.setItem(FITPRINT_FITNESS_SUBMITTED_IDS_KEY, JSON.stringify([...ids]));
+  } catch {
+    // private mode / disabled storage
+  }
+};
+
+export function markFitprintGapQuestionnaireSubmitted(fitprintAssessmentId) {
   try {
     sessionStorage.setItem(FITPRINT_GAP_QUESTIONNAIRE_SUBMITTED_SESSION_KEY, '1');
   } catch {
     // private mode / disabled storage
   }
+  const id = Number(fitprintAssessmentId);
+  if (!Number.isFinite(id) || id <= 0) {
+    return;
+  }
+  const ids = readFitprintFitnessSubmittedIds();
+  ids.add(id);
+  writeFitprintFitnessSubmittedIds(ids);
 }
 
-export function clearFitprintGapQuestionnaireSubmittedFlag() {
+export function clearFitprintGapQuestionnaireSubmittedFlag(fitprintAssessmentId) {
   try {
     sessionStorage.removeItem(FITPRINT_GAP_QUESTIONNAIRE_SUBMITTED_SESSION_KEY);
   } catch {
     // ignore
+  }
+  const id = Number(fitprintAssessmentId);
+  if (!Number.isFinite(id) || id <= 0) {
+    return;
+  }
+  const ids = readFitprintFitnessSubmittedIds();
+  if (ids.delete(id)) {
+    writeFitprintFitnessSubmittedIds(ids);
   }
 }
 
@@ -1370,4 +1626,12 @@ export function isFitprintGapQuestionnaireSubmittedFlagSet() {
   } catch {
     return false;
   }
+}
+
+export function isFitprintFitnessParametersSubmittedLocally(fitprintAssessmentId) {
+  const id = Number(fitprintAssessmentId);
+  if (!Number.isFinite(id) || id <= 0) {
+    return false;
+  }
+  return readFitprintFitnessSubmittedIds().has(id);
 }

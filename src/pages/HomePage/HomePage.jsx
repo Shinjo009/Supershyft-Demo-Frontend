@@ -1,17 +1,29 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './HomePage.css';
 import Header from '../../components/HomePage/Header';
 import MetabolicAgeOrb from '../../metabolic-age-orb/MetabolicAgeOrb.jsx';
 import HealthParametersSection from '../../components/HomePage/HealthParametersSection';
-import HomeHealthSpanIndexLockedStack from '../../components/HomePage/HomeHealthSpanIndexLockedStack';
 import HomeReassessmentBottomSheet from '../../components/HomePage/HomeReassessmentBottomSheet/HomeReassessmentBottomSheet';
 import PositiveWinsSection from '../../components/HomePage/PositiveWinsSection/PositiveWinsSection';
+import AllergySensitivitySection from '../../components/HomePage/AllergySensitivitySection';
+import CancerScreeningSection from '../../components/HomePage/CancerScreeningSection';
 import RiskAnalysisSection, {
   buildHomeBloodMarkersFromBloodParametersResponse,
 } from '../../components/HomePage/RiskAnalysisSection';
 import NavBar from '../../components/NavBar';
 import {
+  SlotDetailsCard,
+  PrepStepsDeck,
+  StatusTimelineCard,
+  WhatHappensNextCard,
+} from '../../components/HomePage/ScheduledStatusUI';
+import { BACKEND_BASE_URL, BACKEND_ENABLED, DEMO_MODE } from '../../config/appConfig';
+import { resolveDemoRequest } from '../../demo/demoApi';
+import { buildReportScreenMarkers } from '../../utils/reportScreenMarkers';
+import { getAccessToken } from '../../utils/authStorage';
+import {
   fetchLatestAssessmentReport,
+  getLatestMetsightsBasicOrProAssessmentIdCached,
   peekMyAssessmentsRowsCached,
   resolveEngagementIdFromAssessmentId,
   resolveHealthSpanIndexSourcesFromRows,
@@ -20,29 +32,37 @@ import { getMyUpcomingSlot } from '../../services/usersService';
 import {
   hasNutritionLogQuestionnaireDraft,
   hasFamilyHistoryQuestionnaireDraft,
-  peekNutritionLogQuestionnaireDraftCache,
-  peekFamilyHistoryQuestionnaireDraftCache,
   invalidateNutritionLogQuestionnaireDraftCache,
   invalidateFamilyHistoryQuestionnaireDraftCache,
   invalidateHealthQuestionnaireSubmittedCache,
   hasSubmittedHealthQuestionnaire,
+  hasIncompleteNonVitalsQuestionnaireSection,
   peekHealthQuestionnaireSubmittedCache,
   peekHealthQuestionnaireSubmittedForEngagement,
   clearLegacyHealthQuestionnaireSubmittedMarker,
-  isFitprintGapQuestionnaireSubmittedFlagSet,
   clearFitprintGapQuestionnaireSubmittedFlag,
 } from '../../services/questionnaireService';
-import { hasRenderableOverviewData, HOME_PRELOAD_COMPLETE_KEY } from '../../utils/homeOverviewPreload';
+import {
+  formatMetabolicAgeDisplay,
+  hasRenderableOverviewApiPayload,
+  hasRenderableOverviewData,
+  mergeHomeBloodMarkers,
+  mergeHomeOverviewSnapshots,
+  HOME_PRELOAD_COMPLETE_KEY,
+} from '../../utils/homeOverviewPreload';
 import {
   areHealthSpanScoresPending,
   HEALTH_SPAN_PHASE,
-  ensureFitprintAssignedForEngagement,
   loadFitprintHealthSpanIndexState,
 } from '../../utils/fitprintHealthSpanFlow';
+import {
+  getFixedBioAiReportPdfUrl,
+  getFixedBloodReportPdfUrl,
+} from '../../utils/assessmentBloodMarkerSupplements';
 import { loadReassessmentBannerState } from '../../utils/reassessmentBanner';
-import { openBioAiHealthReport } from '../../utils/healthReportDownload';
 import clockCircleSrc from '../../images/clock_circle.svg';
 import clockHandsSrc from '../../images/clock_hands.svg';
+import slotPassedWarningSrc from '../../images/slot-passed/warning-badge.svg';
 
 const hasDisplayableHealthSpanScores = (scores) => (
   Boolean(scores) && !areHealthSpanScoresPending(scores)
@@ -52,7 +72,9 @@ const resolveFitprintGapCheckDoneFromPreload = (data) => {
   if (!data?.fitprintGapLockPreloaded) {
     return false;
   }
-  if (data.healthSpanPhase === HEALTH_SPAN_PHASE.SHOW_SCORES) {
+  if (data.healthSpanPhase === HEALTH_SPAN_PHASE.SHOW_SCORES
+    || data.healthSpanPhase === HEALTH_SPAN_PHASE.HIDDEN_NO_FITPRINT
+    || data.healthSpanPhase === HEALTH_SPAN_PHASE.NO_BASIC_PRO) {
     return true;
   }
   if (data.healthSpanPhase === HEALTH_SPAN_PHASE.LOCKED_QUESTIONNAIRE
@@ -156,87 +178,6 @@ const AnalysisHourglassIcon = () => (
   </svg>
 );
 
-const InfoCircleIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-    <path d="M8.75 0C11.0706 0 13.2962 0.921872 14.9372 2.56282C16.5781 4.20376 17.5 6.42936 17.5 8.75C17.5 11.0706 16.5781 13.2962 14.9372 14.9372C13.2962 16.5781 11.0706 17.5 8.75 17.5C6.42936 17.5 4.20376 16.5781 2.56282 14.9372C0.921872 13.2962 0 11.0706 0 8.75C0 6.42936 0.921872 4.20376 2.56282 2.56282C4.20376 0.921872 6.42936 0 8.75 0ZM10.0625 5.37109C10.7129 5.37109 11.2402 4.92188 11.2402 4.25195C11.2402 3.58203 10.7129 3.13281 10.0625 3.13281C9.41211 3.13281 8.88672 3.58203 8.88672 4.25195C8.88672 4.92188 9.41406 5.37305 10.0625 5.37305M10.291 12.4062C10.291 12.2734 10.3379 11.9258 10.3105 11.7266L9.2832 12.9102C9.07031 13.1328 8.80469 13.2891 8.67969 13.248C8.62328 13.227 8.57621 13.1865 8.54687 13.1339C8.51753 13.0813 8.50784 13.02 8.51953 12.9609L10.2305 7.55078C10.3711 6.86328 9.98633 6.23828 9.16992 6.1582C8.31055 6.1582 7.04102 7.03125 6.26953 8.14062C6.26953 8.27344 6.24414 8.60156 6.26953 8.80078L7.29688 7.61719C7.51172 7.39453 7.75781 7.23828 7.88281 7.28125C7.94363 7.3042 7.99333 7.3496 8.02168 7.4081C8.05002 7.46661 8.05484 7.53375 8.03516 7.5957L6.33594 12.9805C6.14062 13.6094 6.51172 14.2266 7.41211 14.3672C8.73828 14.3672 9.52148 13.5156 10.293 12.4062H10.291Z" fill="#4B8D83" />
-  </svg>
-);
-
-const TimeRowIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-    <path d="M9 1.5C13.1423 1.5 16.5 4.85775 16.5 9C16.5 13.1423 13.1423 16.5 9 16.5C4.85775 16.5 1.5 13.1423 1.5 9C1.5 4.85775 4.85775 1.5 9 1.5ZM9 3C7.4087 3 5.88258 3.63214 4.75736 4.75736C3.63214 5.88258 3 7.4087 3 9C3 10.5913 3.63214 12.1174 4.75736 13.2426C5.88258 14.3679 7.4087 15 9 15C10.5913 15 12.1174 14.3679 13.2426 13.2426C14.3679 12.1174 15 10.5913 15 9C15 7.4087 14.3679 5.88258 13.2426 4.75736C12.1174 3.63214 10.5913 3 9 3ZM9 4.5C9.1837 4.50002 9.361 4.56747 9.49828 4.68954C9.63556 4.81161 9.72326 4.97981 9.74475 5.16225L9.75 5.25V8.6895L11.7802 10.7198C11.9148 10.8547 11.9929 11.0358 11.9987 11.2263C12.0045 11.4167 11.9376 11.6023 11.8116 11.7452C11.6855 11.8881 11.5098 11.9777 11.3201 11.9958C11.1305 12.0139 10.941 11.9591 10.7902 11.8425L10.7198 11.7802L8.46975 9.53025C8.35318 9.41358 8.27832 9.26175 8.25675 9.09825L8.25 9V5.25C8.25 5.05109 8.32902 4.86032 8.46967 4.71967C8.61032 4.57902 8.80109 4.5 9 4.5Z" fill="#E6E6E6" />
-  </svg>
-);
-
-const LocationRowIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-    <path
-      d="M9 1.5C6.1005 1.5 3.75 3.8505 3.75 6.75C3.75 10.6875 9 16.5 9 16.5C9 16.5 14.25 10.6875 14.25 6.75C14.25 3.8505 11.8995 1.5 9 1.5ZM9 8.625C8.0055 8.625 7.125 7.7445 7.125 6.75C7.125 5.7555 8.0055 4.875 9 4.875C9.9945 4.875 10.875 5.7555 10.875 6.75C10.875 7.7445 9.9945 8.625 9 8.625Z"
-      fill="#E6E6E6"
-    />
-  </svg>
-);
-
-const SlotDateCalendarIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-    <path
-      d="M6.66699 1.66602V4.99935M13.3337 1.66602V4.99935"
-      stroke="#CCCCCC"
-      strokeWidth="1.66667"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M4.16667 3.33398H15.8333C16.7538 3.33398 17.5 4.08018 17.5 5.00065V16.6673C17.5 17.5878 16.7538 18.334 15.8333 18.334H4.16667C3.24619 18.334 2.5 17.5878 2.5 16.6673V5.00065C2.5 4.08018 3.24619 3.33398 4.16667 3.33398V3.33398"
-      stroke="#CCCCCC"
-      strokeWidth="1.66667"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M2.5 8.33398H17.5"
-      stroke="#CCCCCC"
-      strokeWidth="1.66667"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const PrepIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <g clipPath="url(#clip0_3481_11808)">
-      <path d="M3.75 2.625V19.875C3.75 20.082 3.918 20.25 4.125 20.25H8.88C9.17837 20.25 9.46452 20.3685 9.6755 20.5795C9.88647 20.7905 10.005 21.0766 10.005 21.375C10.005 21.6734 9.88647 21.9595 9.6755 22.1705C9.46452 22.3815 9.17837 22.5 8.88 22.5H4.125C3.42881 22.5 2.76113 22.2234 2.26884 21.7312C1.77656 21.2389 1.5 20.5712 1.5 19.875V2.625C1.5 1.176 2.676 0 4.125 0H16.875C18.324 0 19.5 1.176 19.5 2.625V14.229C19.5 14.5274 19.3815 14.8135 19.1705 15.0245C18.9595 15.2355 18.6734 15.354 18.375 15.354C18.0766 15.354 17.7905 15.2355 17.5795 15.0245C17.3685 14.8135 17.25 14.5274 17.25 14.229V2.625C17.25 2.52554 17.2105 2.43016 17.1402 2.35984C17.0698 2.28951 16.9745 2.25 16.875 2.25H4.125C4.02554 2.25 3.93016 2.28951 3.85984 2.35984C3.78951 2.43016 3.75 2.52554 3.75 2.625ZM23.661 16.9305L16.8255 23.6055C16.6133 23.8123 16.3281 23.927 16.0318 23.9248C15.7355 23.9225 15.452 23.8035 15.243 23.5935L12.3285 20.6685C12.1302 20.4549 12.0225 20.1726 12.0282 19.8811C12.0339 19.5897 12.1525 19.3118 12.359 19.1061C12.5655 18.9003 12.8438 18.7828 13.1353 18.7782C13.4267 18.7736 13.7086 18.8824 13.9215 19.0815L16.05 21.219L22.089 15.321C22.3026 15.1125 22.5903 14.9975 22.8888 15.0011C23.0366 15.003 23.1826 15.0339 23.3184 15.0921C23.4542 15.1503 23.5773 15.2347 23.6805 15.3405C23.7837 15.4463 23.8651 15.5714 23.92 15.7086C23.9749 15.8458 24.0022 15.9925 24.0004 16.1403C23.9985 16.2881 23.9676 16.4341 23.9094 16.5699C23.8512 16.7057 23.7668 16.8288 23.661 16.932M7.125 6H13.875C14.1734 6 14.4595 6.11853 14.6705 6.3295C14.8815 6.54048 15 6.82663 15 7.125C15 7.42337 14.8815 7.70952 14.6705 7.9205C14.4595 8.13147 14.1734 8.25 13.875 8.25H7.125C6.82663 8.25 6.54048 8.13147 6.3295 7.9205C6.11853 7.70952 6 7.42337 6 7.125C6 6.82663 6.11853 6.54048 6.3295 6.3295C6.54048 6.11853 6.82663 6 7.125 6ZM6 11.625C6 11.3266 6.11853 11.0405 6.3295 10.8295C6.54048 10.6185 6.82663 10.5 7.125 10.5H10.125C10.4234 10.5 10.7095 10.6185 10.9205 10.8295C11.1315 11.0405 11.25 11.3266 11.25 11.625C11.25 11.9234 11.1315 12.2095 10.9205 12.4205C10.7095 12.6315 10.4234 12.75 10.125 12.75H7.125C6.82663 12.75 6.54048 12.6315 6.3295 12.4205C6.11853 12.2095 6 11.9234 6 11.625Z" fill="white" />
-    </g>
-    <defs>
-      <clipPath id="clip0_3481_11808">
-        <rect width="24" height="24" fill="white" />
-      </clipPath>
-    </defs>
-  </svg>
-);
-
-const ChecklistTickIcon = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="15"
-    height="15"
-    viewBox="0 0 15 15"
-    fill="none"
-    aria-hidden="true"
-    className="home-page-scheduled__checkmark-svg"
-  >
-    <circle cx="7.5" cy="7.5" r="7" fill="#4B8D83" stroke="white" strokeWidth="1" />
-    <path
-      fillRule="evenodd"
-      clipRule="evenodd"
-      d="M8.5207 0.109718C8.55982 0.145993 8.59142 0.189621 8.61369 0.238109C8.63595 0.286597 8.64845 0.338996 8.65046 0.392314C8.65247 0.445631 8.64396 0.498823 8.62541 0.548852C8.60687 0.59888 8.57865 0.644764 8.54236 0.683885L3.26111 6.37139C3.22226 6.41322 3.17501 6.4464 3.12247 6.46875C3.06993 6.4911 3.01326 6.50213 2.95617 6.50111C2.89908 6.50008 2.84285 6.48704 2.79114 6.46282C2.73943 6.4386 2.69341 6.40375 2.65607 6.36055L0.083155 3.38139C0.0203834 3.2988 -0.00856349 3.1954 0.00220459 3.09223C0.0129727 2.98906 0.0626465 2.89386 0.141118 2.82602C0.21959 2.75818 0.320963 2.72278 0.424608 2.72704C0.528254 2.73129 0.626384 2.77488 0.69903 2.84893L2.97403 5.48684L7.94653 0.12976C7.98284 0.0906701 8.0265 0.0591157 8.07501 0.0368985C8.12351 0.0146813 8.17592 0.00223637 8.22924 0.000274703C8.28256 -0.00168696 8.33574 0.00687284 8.38575 0.0254654C8.43575 0.044058 8.48161 0.0723192 8.5207 0.108635V0.109718Z"
-      fill="white"
-      transform="translate(3.1 4.1)"
-    />
-  </svg>
-);
-
 const HomeDownloadIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M11.625 15.513C11.5083 15.471 11.4 15.4 11.3 15.3L7.7 11.7C7.5 11.5 7.404 11.2667 7.412 11C7.42 10.7333 7.516 10.5 7.7 10.3C7.9 10.1 8.13767 9.996 8.413 9.988C8.68833 9.98 8.92567 10.0757 9.125 10.275L11 12.15V5C11 4.71667 11.096 4.47934 11.288 4.288C11.48 4.09667 11.7173 4.00067 12 4C12.2827 3.99934 12.5203 4.09534 12.713 4.288C12.9057 4.48067 13.0013 4.718 13 5V12.15L14.875 10.275C15.075 10.075 15.3127 9.979 15.588 9.987C15.8633 9.995 16.1007 10.0993 16.3 10.3C16.4833 10.5 16.5793 10.7333 16.588 11C16.5967 11.2667 16.5007 11.5 16.3 11.7L12.7 15.3C12.6 15.4 12.4917 15.471 12.375 15.513C12.2583 15.555 12.1333 15.5757 12 15.575C11.8667 15.5743 11.7417 15.5537 11.625 15.513ZM6 20C5.45 20 4.97933 19.8043 4.588 19.413C4.19667 19.0217 4.00067 18.5507 4 18V16C4 15.7167 4.096 15.4793 4.288 15.288C4.48 15.0967 4.71733 15.0007 5 15C5.28267 14.9993 5.52033 15.0953 5.713 15.288C5.90567 15.4807 6.00133 15.718 6 16V18H18V16C18 15.7167 18.096 15.4793 18.288 15.288C18.48 15.0967 18.7173 15.0007 19 15C19.2827 14.9993 19.5203 15.0953 19.713 15.288C19.9057 15.4807 20.0013 15.718 20 16V18C20 18.55 19.8043 19.021 19.413 19.413C19.0217 19.805 18.5507 20.0007 18 20H6Z" fill="white" />
@@ -250,40 +191,25 @@ const HomeReportEyeIcon = () => (
   </svg>
 );
 
-const b2bCampChecklistItems = [
-  'Carry your company ID card',
-  'Fasting Required ( 8-12 hours )',
-  'Avoid alcohol 24 hours before the test',
-  'Continue medication as prescribed unless advised otherwise by your Doctor.',
-  'Avoid heavy workout 2 hours before the test',
-  'Avoid high-fat or high-sugar foods before the test',
-];
-
 const analyzingTimelineItems = [
-  { id: 'sample-collected', label: 'Sample Collected', state: 'done' },
-  { id: 'questionnaire-completed', label: 'Questionnaire Completion', state: 'done' },
-  { id: 'analysis-progress', label: 'Analysis in Progress', state: 'active' },
-  { id: 'reports-generated', label: 'Reports Generated', state: 'pending' },
+  { id: 'sample-collected', label: 'Sample Collected', labelLines: ['Sample', 'Collected'], state: 'done' },
+  { id: 'questionnaire-completed', label: 'Questionnaire Completion', labelLines: ['Questionnaire', 'Completion'], state: 'done' },
+  { id: 'analysis-progress', label: 'Analysis in Progress', labelLines: ['Analysis in', 'Progress'], state: 'active' },
+  { id: 'reports-generated', label: 'Reports Generated', labelLines: ['Reports', 'Generated'], state: 'pending' },
 ];
 
 const analyzingQuestionnairePendingTimeline = [
-  { id: 'sample-collected', label: 'Sample Collected', state: 'done' },
-  { id: 'questionnaire-pending', label: 'Questionnaire Completion', state: 'current' },
-  { id: 'analysis-pending', label: 'Analysis in Progress', state: 'pending' },
-  { id: 'reports-generated', label: 'Reports Generated', state: 'pending' },
+  { id: 'sample-collected', label: 'Sample Collected', labelLines: ['Sample', 'Collected'], state: 'done' },
+  { id: 'questionnaire-pending', label: 'Questionnaire Completion', labelLines: ['Questionnaire', 'Completion'], state: 'current' },
+  { id: 'analysis-pending', label: 'Analysis in Progress', labelLines: ['Analysis in', 'Progress'], state: 'pending' },
+  { id: 'reports-generated', label: 'Reports Generated', labelLines: ['Reports', 'Generated'], state: 'pending' },
 ];
 
 const b2cSampleCollectedTimeline = [
-  { id: 'sample-collected', label: 'Sample Collected', state: 'current' },
-  { id: 'questionnaire-pending', label: 'Questionnaire Completion', state: 'pending' },
-  { id: 'analysis-pending', label: 'Analysis in Progress', state: 'pending' },
-  { id: 'reports-generated', label: 'Reports Generated', state: 'pending' },
-];
-
-const analyzingNextItems = [
-  'Your detailed health analysis covers 88+ bio-markers',
-  'Bio-AI powered analysis generates actionable insights',
-  '1:1 consultation with qualified health professionals and get expert guidance on your Health Playbook',
+  { id: 'sample-collected', label: 'Sample Collected', labelLines: ['Sample', 'Collected'], state: 'current' },
+  { id: 'questionnaire-pending', label: 'Questionnaire Completion', labelLines: ['Questionnaire', 'Completion'], state: 'pending' },
+  { id: 'analysis-pending', label: 'Analysis in Progress', labelLines: ['Analysis in', 'Progress'], state: 'pending' },
+  { id: 'reports-generated', label: 'Reports Generated', labelLines: ['Reports', 'Generated'], state: 'pending' },
 ];
 
 const resolveOverviewPayload = (payload) => {
@@ -331,6 +257,41 @@ const EMPTY_UPCOMING_SLOT = {
   locationType: '',
   locationName: '',
   locationAddress: '',
+  cabin: '',
+  engagementDayLabel: 'Day 1',
+};
+
+/** Local UI preview for B2C "Your Test is Scheduled" (Home Collection). */
+const PREVIEW_B2C_SCHEDULED_SLOT = {
+  hasScheduledSlot: true,
+  isB2b: false,
+  isB2c: true,
+  organizationName: '',
+  slotStart: '09:00:00',
+  slotEnd: '10:00:00',
+  engagementDateRaw: '2026-09-20',
+  engagementId: 1,
+  locationDisplay: '123 Marol Naka, Mumbai, Maharashtra',
+  locationType: 'home',
+  locationName: '',
+  locationAddress: '123 Marol Naka, Mumbai, Maharashtra',
+  engagementDayLabel: 'Day 1',
+};
+
+/** Local UI preview for B2B "Your Slot has Passed" (Collection Cabin walk-in). */
+const PREVIEW_SLOT_PASSED_SLOT = {
+  hasScheduledSlot: true,
+  isB2b: true,
+  isB2c: false,
+  organizationName: 'ABC Tech Park',
+  slotStart: '09:00:00',
+  slotEnd: '10:00:00',
+  engagementDateRaw: '2026-08-20',
+  engagementId: 1,
+  locationDisplay: 'Conference Room B – 4th Floor\nABC Tech Park, Andheri East',
+  locationType: 'cabin',
+  locationName: 'Conference Room B – 4th Floor',
+  locationAddress: 'ABC Tech Park, Andheri East',
   engagementDayLabel: 'Day 1',
 };
 
@@ -368,6 +329,7 @@ const normalizeUpcomingSlotPayload = (root) => {
     locationAddress: String(
       location.address || location.address_line || location.full_address || location.subtitle || '',
     ).trim(),
+    cabin: String(slot.cabin || slot.cabin_name || '').trim(),
     engagementDayLabel: (() => {
       const dayNumber = Number(engagement.day_number);
       if (Number.isFinite(dayNumber) && dayNumber > 0) {
@@ -377,6 +339,24 @@ const normalizeUpcomingSlotPayload = (root) => {
       return dayLabel || 'Day 1';
     })(),
   };
+};
+
+
+/** Blood-collection chip date, e.g. Mon, 12 Feb */
+const formatBloodCollectionDateLabel = (raw) => {
+  const ymd = String(raw || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
+    return '';
+  }
+  const d = new Date(`${ymd}T12:00:00`);
+  if (Number.isNaN(d.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(d);
 };
 
 const formatEngagementDateParts = (raw, dayLabel = 'Day 1') => {
@@ -397,8 +377,21 @@ const formatEngagementDateParts = (raw, dayLabel = 'Day 1') => {
   return { primary, secondary: dayLabel };
 };
 
-/** Location lines from GET /users/me/upcoming-slot (B2B venue or B2C home collection). */
+const formatSlotCabinLabel = (cabin) => {
+  const value = String(cabin || '').trim();
+  if (!value) {
+    return '';
+  }
+  return value.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+};
+
+/** Location lines from GET /users/me/upcoming-slot (cabin first, then venue / home address). */
 const formatSlotLocationLines = (slotNorm) => {
+  const cabinLabel = formatSlotCabinLabel(slotNorm?.cabin);
+  if (cabinLabel) {
+    return { primary: cabinLabel, secondary: '' };
+  }
+
   const name = String(slotNorm?.locationName || '').trim();
   const address = String(slotNorm?.locationAddress || '').trim();
   if (name && address) {
@@ -467,11 +460,60 @@ const formatSlotTimeLabel = (raw) => {
   return value;
 };
 
+/** Parse blood-slot start into 24h hours/minutes for Collection Window display. */
+const parseSlotStartParts = (raw) => {
+  const value = String(raw || '').trim();
+  if (!value) {
+    return null;
+  }
+
+  const twentyFour = value.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (twentyFour) {
+    return { hours: Number(twentyFour[1]), minutes: Number(twentyFour[2]) };
+  }
+
+  const twelveHour = value.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (twelveHour) {
+    let hours = Number(twelveHour[1]);
+    const minutes = Number(twelveHour[2]);
+    const period = twelveHour[3].toUpperCase();
+    if (period === 'PM' && hours !== 12) {
+      hours += 12;
+    }
+    if (period === 'AM' && hours === 12) {
+      hours = 0;
+    }
+    return { hours, minutes };
+  }
+
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime())) {
+    return { hours: parsed.getHours(), minutes: parsed.getMinutes() };
+  }
+
+  return null;
+};
+
+const formatHourMinuteLabel = (hours, minutes) => {
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const displayHour = hours % 12 || 12;
+  return `${displayHour}:${String(minutes).padStart(2, '0')} ${period}`;
+};
+
+/** Blood-test Collection Window display: start time + 1 hour buffer. */
 const formatB2cTestingWindowTitle = (slotNorm) => {
-  const start = formatSlotTimeLabel(slotNorm?.slotStart);
-  const end = formatSlotTimeLabel(slotNorm?.slotEnd);
+  const parts = parseSlotStartParts(slotNorm?.slotStart);
   const date = formatB2cEngagementDate(slotNorm?.engagementDateRaw);
-  const timePart = [start, end].filter(Boolean).join(' - ');
+  let timePart = '';
+
+  if (parts) {
+    const endTotal = (parts.hours * 60) + parts.minutes + 60;
+    const endHours = Math.floor(endTotal / 60) % 24;
+    const endMinutes = endTotal % 60;
+    timePart = `${formatHourMinuteLabel(parts.hours, parts.minutes)} - ${formatHourMinuteLabel(endHours, endMinutes)}`;
+  } else {
+    timePart = formatSlotTimeLabel(slotNorm?.slotStart);
+  }
 
   if (timePart && date) {
     return `${timePart} | ${date}`;
@@ -564,12 +606,28 @@ const isScheduledSlotWindowEnded = (slotNorm, now = new Date()) => {
   return now.getTime() >= endAt.getTime() + B2C_SLOT_END_GRACE_MS;
 };
 
+const parseResponseBody = async (response) => {
+  const contentType = response?.headers?.get?.('content-type') || '';
+  if (contentType.toLowerCase().includes('application/json')) {
+    return response.json();
+  }
+
+  const text = await response.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return { message: text };
+  }
+};
+
 const HomePage = ({
   userName = 'User',
   userAge = null,
   employerOrganizerFallback = '',
   preloadedData = null,
   forceRefreshFromProfile = false,
+  forceScheduledPreview = false,
+  forceSlotPassedPreview = false,
   onNavigateToHealthScan,
   onNavigateToHealthScanTab,
   onNavigateToProfile,
@@ -577,65 +635,134 @@ const HomePage = ({
   onNavigateToDiseaseDetail,
   onOpenHealthAssessment,
   onOpenB2bHealthAssessment,
-  onOpenFitprintGapQuestionnaire,
   onNavigateToBloodMarkers,
+  onNavigateToCancerMarkers,
+  onNavigateToAllergySensitivity,
   onNavigateToBloodMarkerDetail,
   onNavigateToPackages,
   onNavigateToDoctors,
   onNavigateToSuperClub,
+  onOpenCura,
+  onOpenAllAppointments,
 }) => {
   const homePreloadComplete = Boolean(preloadedData?.[HOME_PRELOAD_COMPLETE_KEY]);
 
-  const [metabolicAgeValue, setMetabolicAgeValue] = useState(preloadedData?.metabolicAgeValue || '-');
+  const [metabolicAgeValue, setMetabolicAgeValue] = useState(
+    () => formatMetabolicAgeDisplay(preloadedData?.metabolicAgeValue),
+  );
   const [positiveWinsData, setPositiveWinsData] = useState(preloadedData?.positiveWinsData || null);
   const [riskAnalysisData, setRiskAnalysisData] = useState(preloadedData?.riskAnalysisData || []);
-  const [healthSpanScores, setHealthSpanScores] = useState(() => {
-    if (preloadedData?.fitprintGapLockPreloaded && preloadedData?.healthSpanLockedNoFitprint) {
-      return null;
-    }
-    return preloadedData?.healthSpanScores || null;
+  const lastGoodOverviewRef = useRef({
+    metabolicAgeValue: formatMetabolicAgeDisplay(preloadedData?.metabolicAgeValue),
+    positiveWinsData: preloadedData?.positiveWinsData || null,
+    riskAnalysisData: Array.isArray(preloadedData?.riskAnalysisData) ? preloadedData.riskAnalysisData : [],
+    homeBloodMarkers: Array.isArray(preloadedData?.homeBloodMarkers) ? preloadedData.homeBloodMarkers : [],
+    anchorAssessmentId: preloadedData?.anchorAssessmentId ?? null,
+    anchorEngagementId: preloadedData?.anchorEngagementId ?? null,
   });
-  const [healthSpanLockedNoFitprint, setHealthSpanLockedNoFitprint] = useState(
+  const [healthSpanScores, setHealthSpanScores] = useState(() => (
+    hasDisplayableHealthSpanScores(preloadedData?.healthSpanScores) ? preloadedData.healthSpanScores : null
+  ));
+  const [, setHealthSpanLockedNoFitprint] = useState(
     () => Boolean(preloadedData?.fitprintGapLockPreloaded && preloadedData?.healthSpanLockedNoFitprint),
   );
-  const [healthSpanGapBasicProAssessmentId, setHealthSpanGapBasicProAssessmentId] = useState(
+  const [, setHealthSpanGapBasicProAssessmentId] = useState(
     () => (preloadedData?.fitprintGapLockPreloaded ? preloadedData.healthSpanGapBasicProAssessmentId ?? null : null),
   );
-  const [healthSpanGapEngagementId, setHealthSpanGapEngagementId] = useState(
+  const [, setHealthSpanGapEngagementId] = useState(
     () => (preloadedData?.fitprintGapLockPreloaded ? preloadedData.healthSpanGapEngagementId ?? null : null),
   );
-  const [healthSpanPhase, setHealthSpanPhase] = useState(
+  const [, setHealthSpanPhase] = useState(
     () => (preloadedData?.fitprintGapLockPreloaded ? preloadedData.healthSpanPhase ?? null : null),
   );
-  /** From server answers on Basic/Pro when FitPrint row is missing (reports not ready yet). */
-  const [fitprintGapQCompleteFromServer, setFitprintGapQCompleteFromServer] = useState(
-    () => Boolean(preloadedData?.fitprintGapLockPreloaded && preloadedData?.fitprintGapQCompleteFromServer),
+  /** True only when FitPrint submit is confirmed (not merely Pro answers complete). */
+  const [, setFitprintGapQCompleteFromServer] = useState(
+    () => Boolean(
+      preloadedData?.fitprintGapLockPreloaded
+      && (
+        preloadedData?.healthSpanPhase === HEALTH_SPAN_PHASE.LOCKED_SUBMITTED
+        || preloadedData?.healthSpanPhase === HEALTH_SPAN_PHASE.SHOW_SCORES
+        || preloadedData?.fitprintGapQCompleteFromServer
+      )
+      && preloadedData?.healthSpanPhase !== HEALTH_SPAN_PHASE.LOCKED_QUESTIONNAIRE
+    ),
   );
-  /** False until gap lock is verified — avoids flashing 0/0/0 scores before lock state is known. */
-  const [fitprintGapCheckDone, setFitprintGapCheckDone] = useState(
+  /** Resolved after FitPrint/HSI source check; kept to avoid duplicate in-flight work. */
+  const [, setFitprintGapCheckDone] = useState(
     () => resolveFitprintGapCheckDoneFromPreload(preloadedData),
   );
   const [isNoDataHome, setIsNoDataHome] = useState(
-    () => homePreloadComplete && !hasRenderableOverviewData(preloadedData),
+    () => forceScheduledPreview
+      || forceSlotPassedPreview
+      || (homePreloadComplete && !hasRenderableOverviewData(preloadedData)),
   );
   const [isOverviewResolved, setIsOverviewResolved] = useState(
-    () => homePreloadComplete || hasRenderableOverviewData(preloadedData),
+    () => forceScheduledPreview
+      || forceSlotPassedPreview
+      || homePreloadComplete
+      || hasRenderableOverviewData(preloadedData),
   );
-  const [noDataStage, setNoDataStage] = useState('welcome');
-  const [checklistScrollProgress, setChecklistScrollProgress] = useState(0);
-  const [upcomingSlotNormalized, setUpcomingSlotNormalized] = useState(null);
-  const [upcomingSlotStatus, setUpcomingSlotStatus] = useState('idle');
-  const [b2cSlotEnded, setB2cSlotEnded] = useState(false);
-  const [isQuestionnaireCompleted, setIsQuestionnaireCompleted] = useState(false);
+  const [noDataStage, setNoDataStage] = useState(() => {
+    if (forceSlotPassedPreview) return 'slot_passed';
+    if (forceScheduledPreview) return 'camp_scheduled';
+    return 'welcome';
+  });
+  const [upcomingSlotNormalized, setUpcomingSlotNormalized] = useState(() => {
+    if (forceSlotPassedPreview) return PREVIEW_SLOT_PASSED_SLOT;
+    if (forceScheduledPreview) return PREVIEW_B2C_SCHEDULED_SLOT;
+    return null;
+  });
+  const [upcomingSlotStatus, setUpcomingSlotStatus] = useState(
+    () => ((forceScheduledPreview || forceSlotPassedPreview) ? 'ready' : 'idle'),
+  );
+  const [b2cSlotEnded, setB2cSlotEnded] = useState(() => Boolean(forceSlotPassedPreview));
   /** POST /assessments/.../submit finalized — hide edit / complete questionnaire CTAs (B2B + B2C). */
   const [isQuestionnaireSubmitted, setIsQuestionnaireSubmitted] = useState(false);
   /** When camp B2B no-data UI needs nutrition-log draft check; false until that request finishes (avoids camp → analyzing flicker). */
   const [isB2bCampNoDataGateResolved, setIsB2bCampNoDataGateResolved] = useState(true);
   const [hasStableOverviewData, setHasStableOverviewData] = useState(() => hasRenderableOverviewData(preloadedData));
-  /** null = overview pipeline has not returned blood markers yet; array = rows for RiskAnalysisSection (avoids a second request + idle delay). */
-  const [homeBloodMarkersForSection, setHomeBloodMarkersForSection] = useState(null);
+  /** null = not ready yet; array = rows for RiskAnalysisSection (from preload / same paint as overview). */
+  const [homeBloodMarkersForSection, setHomeBloodMarkersForSection] = useState(() => (
+    Array.isArray(preloadedData?.homeBloodMarkers) ? preloadedData.homeBloodMarkers : null
+  ));
+  const lastGoodBloodMarkersRef = useRef(
+    Array.isArray(preloadedData?.homeBloodMarkers) ? preloadedData.homeBloodMarkers : [],
+  );
+  const [reportAllergySummary, setReportAllergySummary] = useState(null);
+  const [reportCancerHome, setReportCancerHome] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchLatestAssessmentReport((assessmentId) => `/reports/${assessmentId}/blood-parameters`)
+      .then(({ assessmentId, response }) => {
+        if (!active) {
+          return;
+        }
+        const reportMarkers = buildReportScreenMarkers(response, assessmentId);
+        setReportAllergySummary(reportMarkers.hasAllergy ? reportMarkers.allergySummary : null);
+        setReportCancerHome({
+          count: reportMarkers.cancerCount,
+          areas: reportMarkers.cancerAreas,
+        });
+      })
+      .catch(() => {
+        if (active) {
+          setReportCancerHome({ count: 0, areas: [] });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false);
+  /** null | 'bio-ai' | 'blood' — only the active row shows "Downloading..." */
+  const [downloadingReportKind, setDownloadingReportKind] = useState(null);
   const [showReassessmentBanner, setShowReassessmentBanner] = useState(false);
+  const [showReassessmentUpdateCta, setShowReassessmentUpdateCta] = useState(false);
+  /** B2B: true only when a non-Vitals questionnaire section is incomplete (status API). */
+  const [b2bHasIncompleteNonVitals, setB2bHasIncompleteNonVitals] = useState(false);
+  /** Returning user: View Details on reassessment sheet → same journey screens as new users. */
+  const [isReturningUserJourneyView, setIsReturningUserJourneyView] = useState(false);
   const [overviewAnchorAssessmentId, setOverviewAnchorAssessmentId] = useState(
     () => preloadedData?.anchorAssessmentId ?? null,
   );
@@ -653,6 +780,11 @@ const HomePage = ({
     || process.env.REACT_APP_B2B_CAMP_FLOW === 'true'
     || b2cSlotLapsedSession;
 
+  const showJourneyScreens = forceScheduledPreview
+    || forceSlotPassedPreview
+    || isNoDataHome
+    || isReturningUserJourneyView;
+
   const organizerDisplayName = String(
     slotNorm.organizationName || employerOrganizerFallback || '',
   ).trim();
@@ -667,39 +799,45 @@ const HomePage = ({
     }
   };
 
-  const showHealthQuestionnaireCta = !isQuestionnaireSubmitted;
+  // Recurring reassessment: trust banner's Update flag (engagement-scoped).
+  // First-time B2B still requires an incomplete non-vitals section.
+  const showHealthQuestionnaireCta = !isQuestionnaireSubmitted
+    && (
+      showReassessmentUpdateCta
+      || !slotNorm.isB2b
+      || b2bHasIncompleteNonVitals
+    );
+  const isUpdateHealthAssessmentCta = showReassessmentBanner || isReturningUserJourneyView;
+  const healthAssessmentCtaLabel = isUpdateHealthAssessmentCta
+    ? 'Update Health Assessment'
+    : 'Complete Health Assessment';
+  const healthAssessmentCtaInfoText = isUpdateHealthAssessmentCta
+    ? 'Your Bio-AI Report will be generated only after you update the Health Assessment'
+    : 'Your Bio-AI Report will be generated only after you complete the Health Assessment';
 
-  const openQuestionnaireFromFitprintLock = () => {
-    void (async () => {
-      const id = Number(healthSpanGapBasicProAssessmentId);
-      if (!onOpenFitprintGapQuestionnaire || !Number.isFinite(id) || id <= 0) {
-        openB2bQuestionnaire();
-        return;
-      }
-      const engagementId = Number(healthSpanGapEngagementId);
-      if (Number.isFinite(engagementId) && engagementId > 0) {
-        try {
-          await ensureFitprintAssignedForEngagement(engagementId);
-        } catch (error) {
-          console.warn('Could not assign FitPrint before questionnaire:', error?.message || error);
-        }
-      }
-      onOpenFitprintGapQuestionnaire(id);
-    })();
+  /** Same fixed sheet as Update — docked just above the navbar. */
+  const renderJourneyHealthAssessmentSheet = ({
+    collectionComplete = false,
+    showBloodCollectionRow = true,
+  } = {}) => {
+    if (!showHealthQuestionnaireCta) {
+      return null;
+    }
+    return (
+      <HomeReassessmentBottomSheet
+        visible
+        collectionDateLabel={formatBloodCollectionDateLabel(slotNorm.engagementDateRaw)}
+        collectionComplete={collectionComplete}
+        showBloodCollectionRow={showBloodCollectionRow}
+        showUpdateAssessment
+        updateAssessmentLabel={healthAssessmentCtaLabel}
+        updateAssessmentInfoText={healthAssessmentCtaInfoText}
+        onUpdateAssessment={openB2bQuestionnaire}
+      />
+    );
   };
 
-  const fitprintGapAwaitingReports = healthSpanPhase === HEALTH_SPAN_PHASE.LOCKED_SUBMITTED
-    || isFitprintGapQuestionnaireSubmittedFlagSet()
-    || fitprintGapQCompleteFromServer;
-  const showFitprintGapQuestionnaireCta = healthSpanPhase === HEALTH_SPAN_PHASE.LOCKED_QUESTIONNAIRE
-    || (healthSpanLockedNoFitprint && !fitprintGapAwaitingReports && healthSpanPhase !== HEALTH_SPAN_PHASE.LOCKED_SUBMITTED);
-  const showHealthSpanLocked = healthSpanLockedNoFitprint && fitprintGapCheckDone;
-  const showHealthSpanScores = !healthSpanLockedNoFitprint && (
-    fitprintGapCheckDone || hasDisplayableHealthSpanScores(healthSpanScores)
-  );
-  const showHealthSpanPending = !showHealthSpanLocked && !showHealthSpanScores
-    && hasStableOverviewData
-    && isOverviewResolved;
+  const showHealthSpanScores = hasDisplayableHealthSpanScores(healthSpanScores);
 
   const applyFitprintHealthSpanState = useCallback((flowState) => {
     setHealthSpanPhase(flowState?.phase ?? null);
@@ -710,26 +848,22 @@ const HomePage = ({
       setFitprintGapQCompleteFromServer(true);
       setHealthSpanLockedNoFitprint(false);
       setHealthSpanGapBasicProAssessmentId(flowState.basicProAssessmentId);
-      setHealthSpanScores(flowState.scores || null);
+      setHealthSpanScores(
+        hasDisplayableHealthSpanScores(flowState.scores) ? flowState.scores : null,
+      );
       setFitprintGapCheckDone(true);
       return;
     }
 
-    if (flowState?.phase === HEALTH_SPAN_PHASE.LOCKED_SUBMITTED) {
-      setHealthSpanLockedNoFitprint(true);
-      setHealthSpanScores(null);
-      setHealthSpanGapBasicProAssessmentId(flowState.basicProAssessmentId);
-      setFitprintGapQCompleteFromServer(true);
-      setFitprintGapCheckDone(true);
-      return;
-    }
-
-    if (flowState?.phase === HEALTH_SPAN_PHASE.LOCKED_QUESTIONNAIRE) {
+    if (flowState?.phase === HEALTH_SPAN_PHASE.LOCKED_SUBMITTED
+      || flowState?.phase === HEALTH_SPAN_PHASE.LOCKED_QUESTIONNAIRE
+      || flowState?.phase === HEALTH_SPAN_PHASE.HIDDEN_NO_FITPRINT
+      || flowState?.phase === HEALTH_SPAN_PHASE.NO_BASIC_PRO) {
       clearFitprintGapQuestionnaireSubmittedFlag();
-      setHealthSpanLockedNoFitprint(true);
-      setHealthSpanScores(null);
-      setHealthSpanGapBasicProAssessmentId(flowState.basicProAssessmentId);
       setFitprintGapQCompleteFromServer(false);
+      setHealthSpanLockedNoFitprint(false);
+      setHealthSpanGapBasicProAssessmentId(flowState?.basicProAssessmentId ?? null);
+      setHealthSpanScores(null);
       setFitprintGapCheckDone(true);
       return;
     }
@@ -738,14 +872,22 @@ const HomePage = ({
     setFitprintGapQCompleteFromServer(false);
     setHealthSpanLockedNoFitprint(false);
     setHealthSpanGapBasicProAssessmentId(null);
-    setHealthSpanScores((prev) => prev ?? preloadedData?.healthSpanScores ?? null);
+    setHealthSpanScores((prev) => {
+      if (hasDisplayableHealthSpanScores(prev)) {
+        return prev;
+      }
+      if (hasDisplayableHealthSpanScores(preloadedData?.healthSpanScores)) {
+        return preloadedData.healthSpanScores;
+      }
+      return null;
+    });
     setFitprintGapCheckDone(true);
   }, [preloadedData?.healthSpanScores]);
 
   useEffect(() => {
     let cancelled = false;
 
-    if (!isNoDataHome || !isOverviewResolved) {
+    if (!showJourneyScreens || !isOverviewResolved) {
       setMetsightsCycleAssigned(false);
       return undefined;
     }
@@ -772,10 +914,18 @@ const HomePage = ({
     return () => {
       cancelled = true;
     };
-  }, [isNoDataHome, isOverviewResolved, forceRefreshFromProfile]);
+  }, [showJourneyScreens, isOverviewResolved, forceRefreshFromProfile]);
 
   useLayoutEffect(() => {
-    if (!isNoDataHome || upcomingSlotStatus !== 'ready') {
+    if (forceSlotPassedPreview) {
+      setNoDataStage('slot_passed');
+      return;
+    }
+    if (forceScheduledPreview) {
+      setNoDataStage('camp_scheduled');
+      return;
+    }
+    if (!showJourneyScreens || upcomingSlotStatus !== 'ready') {
       return;
     }
     if (!isB2bCampNoDataGateResolved) {
@@ -792,8 +942,10 @@ const HomePage = ({
     }
 
     // Blood collected + Metsights assigned, but /upcoming-slot no longer returns yesterday's slot.
+    // Only treat the questionnaire as done when every section is finalized — partial drafts
+    // must keep the Complete Health Assessment CTA visible.
     if (metsightsCycleAssigned && !slotNorm.hasScheduledSlot) {
-      if (isQuestionnaireCompleted) {
+      if (isQuestionnaireSubmitted) {
         setNoDataStage('analyzing');
         return;
       }
@@ -808,7 +960,7 @@ const HomePage = ({
     const b2cFlowActive = slotNorm.isB2c || b2cSlotLapsedSession;
     if (b2cFlowActive) {
       if (b2cSlotEnded || b2cSlotLapsedSession) {
-        if (isQuestionnaireCompleted) {
+        if (isQuestionnaireSubmitted) {
           setNoDataStage('analyzing');
           return;
         }
@@ -817,8 +969,26 @@ const HomePage = ({
       }
     }
 
+    // B2B: assigned collection window ended — prompt walk-in at Collection Cabin.
+    if (scheduledSlotEnded && slotNorm.isB2b) {
+      try {
+        if (isQuestionnaireSubmitted) {
+          setNoDataStage('analyzing');
+          return;
+        }
+        if (sessionStorage.getItem('ss_b2b_opened_questionnaire') === '1') {
+          setNoDataStage('analyzing_questionnaire_pending');
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      setNoDataStage('slot_passed');
+      return;
+    }
+
     try {
-      if (isQuestionnaireCompleted) {
+      if (isQuestionnaireSubmitted) {
         setNoDataStage('analyzing');
         return;
       }
@@ -831,20 +1001,27 @@ const HomePage = ({
     }
     setNoDataStage('camp_scheduled');
   }, [
-    isNoDataHome,
+    showJourneyScreens,
     upcomingSlotStatus,
     campFlowActive,
     isB2bCampNoDataGateResolved,
-    isQuestionnaireCompleted,
+    isQuestionnaireSubmitted,
     forceRefreshFromProfile,
+    forceScheduledPreview,
+    forceSlotPassedPreview,
     slotNorm.hasScheduledSlot,
     slotNorm.isB2c,
+    slotNorm.isB2b,
     b2cSlotEnded,
     b2cSlotLapsedSession,
     metsightsCycleAssigned,
   ]);
 
   useEffect(() => {
+    if (forceSlotPassedPreview || forceScheduledPreview) {
+      return undefined;
+    }
+
     if (!slotNorm.hasScheduledSlot) {
       if (!b2cSlotLapsedSession) {
         setB2cSlotEnded(false);
@@ -878,26 +1055,24 @@ const HomePage = ({
         window.clearTimeout(timeoutId);
       }
     };
-  }, [slotNorm, b2cSlotLapsedSession]);
+  }, [slotNorm, b2cSlotLapsedSession, forceSlotPassedPreview, forceScheduledPreview]);
 
   useEffect(() => {
-    if (isQuestionnaireCompleted) {
+    if (isQuestionnaireSubmitted) {
       clearB2cSlotLapsedInSession();
     }
-  }, [isQuestionnaireCompleted]);
+  }, [isQuestionnaireSubmitted]);
 
   useEffect(() => {
     let cancelled = false;
 
-    if (!isNoDataHome) {
-      setIsQuestionnaireCompleted(false);
+    if (!showJourneyScreens) {
       setIsB2bCampNoDataGateResolved(true);
       return undefined;
     }
 
     const needsQuestionnaireGate = campFlowActive || metsightsCycleAssigned;
     if (!needsQuestionnaireGate || upcomingSlotStatus !== 'ready') {
-      setIsQuestionnaireCompleted(false);
       setIsB2bCampNoDataGateResolved(true);
       return undefined;
     }
@@ -916,40 +1091,30 @@ const HomePage = ({
 
     // After questionnaire submit, parent sets `forceRefreshFromProfile` — do not use stale
     // peek caches; re-fetch so the camp home can switch to “questionnaire submitted”.
-    const nutritionCached = forceRefreshFromProfile ? null : peekNutritionLogQuestionnaireDraftCache();
-    const familyCached = forceRefreshFromProfile ? null : peekFamilyHistoryQuestionnaireDraftCache();
-    if (nutritionCached !== null && familyCached !== null) {
-      if (!cancelled) {
-        setIsQuestionnaireCompleted(Boolean(nutritionCached || familyCached));
-        setIsB2bCampNoDataGateResolved(true);
-      }
-      return undefined;
-    }
-
     const submittedCached = submittedCheckOptions.forceRefresh
       ? null
       : peekHealthQuestionnaireSubmittedCache();
     if (submittedCached !== null && !cancelled) {
       setIsQuestionnaireSubmitted(Boolean(submittedCached));
+      setIsB2bCampNoDataGateResolved(true);
+    } else {
+      setIsB2bCampNoDataGateResolved(false);
     }
-
-    setIsB2bCampNoDataGateResolved(false);
 
     (async () => {
       try {
         const fr = Boolean(forceRefreshFromProfile);
-        const [hasNutritionDraft, hasFamilyDraft, hasSubmitted] = await Promise.all([
+        // Warm draft caches for later navigation; stage routing uses finalized submit only.
+        const [, , hasSubmitted] = await Promise.all([
           hasNutritionLogQuestionnaireDraft({ forceRefresh: fr }),
           hasFamilyHistoryQuestionnaireDraft({ forceRefresh: fr }),
           hasSubmittedHealthQuestionnaire(submittedCheckOptions),
         ]);
         if (!cancelled) {
-          setIsQuestionnaireCompleted(Boolean(hasNutritionDraft || hasFamilyDraft));
           setIsQuestionnaireSubmitted(Boolean(hasSubmitted));
         }
       } catch {
         if (!cancelled) {
-          setIsQuestionnaireCompleted(false);
           setIsQuestionnaireSubmitted(false);
         }
       } finally {
@@ -963,7 +1128,7 @@ const HomePage = ({
       cancelled = true;
     };
   }, [
-    isNoDataHome,
+    showJourneyScreens,
     upcomingSlotStatus,
     campFlowActive,
     metsightsCycleAssigned,
@@ -1031,16 +1196,14 @@ const HomePage = ({
     if (preloadedData?.fitprintGapLockPreloaded !== true || forceRefreshFromProfile) {
       return;
     }
-    setHealthSpanLockedNoFitprint(Boolean(preloadedData.healthSpanLockedNoFitprint));
+    setHealthSpanLockedNoFitprint(false);
     setHealthSpanGapBasicProAssessmentId(preloadedData.healthSpanGapBasicProAssessmentId ?? null);
     setHealthSpanGapEngagementId(preloadedData.healthSpanGapEngagementId ?? null);
     setHealthSpanPhase(preloadedData.healthSpanPhase ?? null);
-    setFitprintGapQCompleteFromServer(Boolean(preloadedData.fitprintGapQCompleteFromServer));
-    if (preloadedData.healthSpanLockedNoFitprint) {
-      setHealthSpanScores(null);
-    } else if (preloadedData.healthSpanScores) {
-      setHealthSpanScores(preloadedData.healthSpanScores);
-    }
+    setFitprintGapQCompleteFromServer(preloadedData.healthSpanPhase === HEALTH_SPAN_PHASE.SHOW_SCORES);
+    setHealthSpanScores(
+      hasDisplayableHealthSpanScores(preloadedData.healthSpanScores) ? preloadedData.healthSpanScores : null,
+    );
   }, [
     forceRefreshFromProfile,
     preloadedData?.fitprintGapLockPreloaded,
@@ -1063,7 +1226,7 @@ const HomePage = ({
       const ttlMs = forceRefreshFromProfile ? 0 : 45000;
       const flowState = await loadFitprintHealthSpanIndexState({
         ttlMs,
-        assignFitprintIfMissing: !forceRefreshFromProfile,
+        assignFitprintIfMissing: false,
       });
       if (cancelled) {
         return;
@@ -1085,6 +1248,7 @@ const HomePage = ({
 
     if (!hasStableOverviewData || isNoDataHome || !isOverviewResolved) {
       setShowReassessmentBanner(false);
+      setShowReassessmentUpdateCta(false);
       return undefined;
     }
 
@@ -1094,9 +1258,12 @@ const HomePage = ({
         ttlMs,
         reportAssessmentId: overviewAnchorAssessmentId,
         reportEngagementId: overviewAnchorEngagementId,
+        isB2b: slotNorm.isB2b,
+        hasStableOverviewData: true,
       });
       if (!cancelled) {
         setShowReassessmentBanner(Boolean(state.shouldShow));
+        setShowReassessmentUpdateCta(Boolean(state.showUpdateCta));
       }
     })();
 
@@ -1110,6 +1277,44 @@ const HomePage = ({
     forceRefreshFromProfile,
     overviewAnchorAssessmentId,
     overviewAnchorEngagementId,
+    slotNorm.isB2b,
+  ]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!slotNorm.isB2b) {
+      setB2bHasIncompleteNonVitals(false);
+      return undefined;
+    }
+
+    (async () => {
+      let assessmentId = 0;
+      try {
+        assessmentId = Number(await getLatestMetsightsBasicOrProAssessmentIdCached(
+          forceRefreshFromProfile ? 0 : 45000,
+        ));
+      } catch {
+        assessmentId = 0;
+      }
+      if (!Number.isFinite(assessmentId) || assessmentId <= 0) {
+        if (!cancelled) {
+          setB2bHasIncompleteNonVitals(false);
+        }
+        return;
+      }
+      const hasIncomplete = await hasIncompleteNonVitalsQuestionnaireSection(assessmentId);
+      if (!cancelled) {
+        setB2bHasIncompleteNonVitals(Boolean(hasIncomplete));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    slotNorm.isB2b,
+    forceRefreshFromProfile,
   ]);
 
   const metabolicAgeDetail = useMemo(() => {
@@ -1142,7 +1347,7 @@ const HomePage = ({
       return {
         value: String(Math.round(metabolic - chrono)),
         currentAge: chrono,
-        label: 'Metabolic age',
+        label: 'Bio Age',
         detail: metabolicAgeDetail,
         absoluteMetabolicAge: undefined,
       };
@@ -1152,7 +1357,7 @@ const HomePage = ({
       return {
         value: '0',
         currentAge: undefined,
-        label: 'Metabolic age',
+        label: 'Bio Age',
         detail: metabolicAgeDetail,
         absoluteMetabolicAge: metabolic,
       };
@@ -1161,58 +1366,119 @@ const HomePage = ({
     return {
       value: '-',
       currentAge: undefined,
-      label: 'Metabolic age',
+      label: 'Bio Age',
       detail: '-',
       absoluteMetabolicAge: undefined,
     };
   }, [metabolicAgeValue, userAge, metabolicAgeDetail]);
+
+  const commitBloodMarkers = useCallback((incoming) => {
+    const merged = mergeHomeBloodMarkers(lastGoodBloodMarkersRef.current, incoming);
+    if (Array.isArray(incoming) && incoming.length > 0) {
+      lastGoodBloodMarkersRef.current = incoming;
+    } else if (Array.isArray(merged) && merged.length > 0) {
+      lastGoodBloodMarkersRef.current = merged;
+    }
+    setHomeBloodMarkersForSection(Array.isArray(merged) ? merged : []);
+    return merged;
+  }, []);
+
+  const commitOverviewSnapshot = useCallback((incoming) => {
+    const merged = mergeHomeOverviewSnapshots(lastGoodOverviewRef.current, incoming) || incoming;
+    if (hasRenderableOverviewData(merged)) {
+      lastGoodOverviewRef.current = {
+        metabolicAgeValue: formatMetabolicAgeDisplay(merged.metabolicAgeValue),
+        positiveWinsData: merged.positiveWinsData ?? null,
+        riskAnalysisData: Array.isArray(merged.riskAnalysisData) ? merged.riskAnalysisData : [],
+        homeBloodMarkers: Array.isArray(merged.homeBloodMarkers)
+          ? merged.homeBloodMarkers
+          : lastGoodOverviewRef.current.homeBloodMarkers,
+        anchorAssessmentId: merged.anchorAssessmentId ?? null,
+        anchorEngagementId: merged.anchorEngagementId ?? null,
+      };
+    }
+
+    setMetabolicAgeValue(formatMetabolicAgeDisplay(merged.metabolicAgeValue));
+    setPositiveWinsData(merged.positiveWinsData ?? null);
+    setRiskAnalysisData(Array.isArray(merged.riskAnalysisData) ? merged.riskAnalysisData : []);
+    if (Array.isArray(incoming?.homeBloodMarkers) || Array.isArray(merged.homeBloodMarkers)) {
+      commitBloodMarkers(merged.homeBloodMarkers);
+    }
+    if (merged.anchorAssessmentId) {
+      setOverviewAnchorAssessmentId(merged.anchorAssessmentId);
+    }
+    if (merged.anchorEngagementId) {
+      setOverviewAnchorEngagementId(merged.anchorEngagementId);
+    }
+    return merged;
+  }, [commitBloodMarkers]);
 
   const applyPreloadedSnapshot = useCallback((data) => {
     if (!data?.[HOME_PRELOAD_COMPLETE_KEY]) {
       return;
     }
 
-    setMetabolicAgeValue(data.metabolicAgeValue || '-');
-    setPositiveWinsData(data.positiveWinsData || null);
-    setRiskAnalysisData(Array.isArray(data.riskAnalysisData) ? data.riskAnalysisData : []);
+    const merged = commitOverviewSnapshot({
+      metabolicAgeValue: data.metabolicAgeValue,
+      positiveWinsData: data.positiveWinsData || null,
+      riskAnalysisData: Array.isArray(data.riskAnalysisData) ? data.riskAnalysisData : [],
+      homeBloodMarkers: Array.isArray(data.homeBloodMarkers) ? data.homeBloodMarkers : [],
+      anchorAssessmentId: data.anchorAssessmentId ?? null,
+      anchorEngagementId: data.anchorEngagementId ?? null,
+    });
 
     if (data.fitprintGapLockPreloaded) {
-      const locked = Boolean(data.healthSpanLockedNoFitprint);
-      setHealthSpanLockedNoFitprint(locked);
+      setHealthSpanLockedNoFitprint(false);
       setHealthSpanGapBasicProAssessmentId(data.healthSpanGapBasicProAssessmentId ?? null);
       setHealthSpanGapEngagementId(data.healthSpanGapEngagementId ?? null);
       setHealthSpanPhase(data.healthSpanPhase ?? null);
-      setFitprintGapQCompleteFromServer(Boolean(data.fitprintGapQCompleteFromServer));
-      setHealthSpanScores(locked ? null : (data.healthSpanScores || null));
+      setFitprintGapQCompleteFromServer(data.healthSpanPhase === HEALTH_SPAN_PHASE.SHOW_SCORES);
+      setHealthSpanScores(
+        hasDisplayableHealthSpanScores(data.healthSpanScores) ? data.healthSpanScores : null,
+      );
       setFitprintGapCheckDone(resolveFitprintGapCheckDoneFromPreload(data));
     } else {
-      setHealthSpanScores(data.healthSpanScores || null);
+      setHealthSpanScores(
+        hasDisplayableHealthSpanScores(data.healthSpanScores) ? data.healthSpanScores : null,
+      );
       setFitprintGapCheckDone(false);
     }
 
-    if (data.anchorAssessmentId) {
-      setOverviewAnchorAssessmentId(data.anchorAssessmentId);
-    }
-    if (data.anchorEngagementId) {
-      setOverviewAnchorEngagementId(data.anchorEngagementId);
-    }
-
-    const renderable = hasRenderableOverviewData(data);
+    const renderable = hasRenderableOverviewData(merged);
     setHasStableOverviewData(renderable);
     setIsNoDataHome(!renderable);
     setIsOverviewResolved(true);
     setNoDataStage('welcome');
-  }, []);
+  }, [commitOverviewSnapshot]);
 
   useEffect(() => {
+    if (forceScheduledPreview || forceSlotPassedPreview) {
+      return;
+    }
     if (!homePreloadComplete || forceRefreshFromProfile) {
       return;
     }
     applyPreloadedSnapshot(preloadedData);
-  }, [preloadedData, homePreloadComplete, forceRefreshFromProfile, applyPreloadedSnapshot]);
+  }, [
+    preloadedData,
+    homePreloadComplete,
+    forceRefreshFromProfile,
+    applyPreloadedSnapshot,
+    forceScheduledPreview,
+    forceSlotPassedPreview,
+  ]);
 
   useLayoutEffect(() => {
     let isActive = true;
+
+    if (forceScheduledPreview || forceSlotPassedPreview) {
+      setIsNoDataHome(true);
+      setIsOverviewResolved(true);
+      setNoDataStage(forceSlotPassedPreview ? 'slot_passed' : 'camp_scheduled');
+      return () => {
+        isActive = false;
+      };
+    }
 
     if (homePreloadComplete && !forceRefreshFromProfile) {
       applyPreloadedSnapshot(preloadedData);
@@ -1238,10 +1504,13 @@ const HomePage = ({
         return null;
       }
 
-      const metabolicAge = Number(overview?.metabolic_age);
-      const metabolicAgeDisplay = Number.isFinite(metabolicAge) ? String(Math.round(metabolicAge)) : '-';
+      // Placeholder Positive Wins on an open cycle are not a finished Bio-AI report.
+      if (!hasRenderableOverviewApiPayload(overview)) {
+        return null;
+      }
+
       return {
-        metabolicAgeValue: metabolicAgeDisplay,
+        metabolicAgeValue: formatMetabolicAgeDisplay(overview?.metabolic_age),
         positiveWinsData: resolvePositiveWinsPayload(overview),
         riskAnalysisData: Array.isArray(overview?.risk_analysis) ? overview.risk_analysis : [],
       };
@@ -1272,47 +1541,61 @@ const HomePage = ({
       }
     };
 
+    const applyFetchedOverview = (parsed, markers) => {
+      const merged = commitOverviewSnapshot({
+        ...parsed,
+        homeBloodMarkers: Array.isArray(markers) ? markers : parsed?.homeBloodMarkers,
+      });
+      commitBloodMarkers(markers);
+      const renderable = hasRenderableOverviewData(merged);
+      setIsNoDataHome(!renderable);
+      setHasStableOverviewData(renderable);
+      setNoDataStage('welcome');
+      if (merged.anchorAssessmentId && !merged.anchorEngagementId) {
+        void peekMyAssessmentsRowsCached(forceRefreshFromProfile ? 0 : 45000).then((rows) => {
+          if (!isActive) {
+            return;
+          }
+          const engagementId = resolveEngagementIdFromAssessmentId(rows, merged.anchorAssessmentId);
+          if (engagementId) {
+            setOverviewAnchorEngagementId(engagementId);
+            lastGoodOverviewRef.current = {
+              ...lastGoodOverviewRef.current,
+              anchorEngagementId: engagementId,
+            };
+          }
+        }).catch(() => {});
+      }
+      return renderable;
+    };
+
+    const fetchOverviewAndBloodMarkers = async (ttlMs) => {
+      const [parsedPrimary, markers] = await Promise.all([
+        fetchOverviewParsed(ttlMs),
+        startBloodMarkersFetch(ttlMs),
+      ]);
+      let parsed = parsedPrimary;
+      if (!parsed) {
+        parsed = await fetchOverviewParsed(0);
+      }
+      return { parsed, markers };
+    };
+
     const loadOverviewData = async () => {
       const paintFromCache = hasStableOverviewData && !forceRefreshFromProfile;
 
       if (paintFromCache) {
         setIsOverviewResolved(true);
         try {
-          const bloodPromise = startBloodMarkersFetch(45000);
-          let parsed = await fetchOverviewParsed(45000);
-          if (!parsed) {
-            parsed = await fetchOverviewParsed(0);
-          }
+          const { parsed, markers } = await fetchOverviewAndBloodMarkers(45000);
           if (!isActive) {
             return;
           }
           if (!parsed) {
-            setHomeBloodMarkersForSection([]);
+            commitBloodMarkers(markers);
             return;
           }
-          setMetabolicAgeValue(parsed.metabolicAgeValue);
-          setPositiveWinsData(parsed.positiveWinsData);
-          setRiskAnalysisData(parsed.riskAnalysisData);
-          setIsNoDataHome(false);
-          setHasStableOverviewData(true);
-          setNoDataStage('welcome');
-          if (parsed.anchorAssessmentId) {
-            setOverviewAnchorAssessmentId(parsed.anchorAssessmentId);
-            void peekMyAssessmentsRowsCached(45000).then((rows) => {
-              if (!isActive) {
-                return;
-              }
-              const engagementId = resolveEngagementIdFromAssessmentId(rows, parsed.anchorAssessmentId);
-              if (engagementId) {
-                setOverviewAnchorEngagementId(engagementId);
-              }
-            }).catch(() => {});
-          }
-          void bloodPromise.then((markers) => {
-            if (isActive) {
-              setHomeBloodMarkersForSection(markers);
-            }
-          });
+          applyFetchedOverview(parsed, markers);
         } catch {
           /* keep showing preloaded / last-good overview */
         }
@@ -1321,35 +1604,11 @@ const HomePage = ({
 
       try {
         const primaryTtl = forceRefreshFromProfile ? 0 : 45000;
-        const bloodPromise = startBloodMarkersFetch(primaryTtl);
+        const { parsed, markers } = await fetchOverviewAndBloodMarkers(primaryTtl);
 
-        let parsed = await fetchOverviewParsed(primaryTtl);
-        if (!parsed) {
-          parsed = await fetchOverviewParsed(0);
-        }
-
-        let committedB2c = false;
         if (isActive) {
           if (parsed) {
-            committedB2c = true;
-            setMetabolicAgeValue(parsed.metabolicAgeValue);
-            setPositiveWinsData(parsed.positiveWinsData);
-            setRiskAnalysisData(parsed.riskAnalysisData);
-            setIsNoDataHome(false);
-            setHasStableOverviewData(true);
-            setNoDataStage('welcome');
-            if (parsed.anchorAssessmentId) {
-              setOverviewAnchorAssessmentId(parsed.anchorAssessmentId);
-              void peekMyAssessmentsRowsCached(primaryTtl).then((rows) => {
-                if (!isActive) {
-                  return;
-                }
-                const engagementId = resolveEngagementIdFromAssessmentId(rows, parsed.anchorAssessmentId);
-                if (engagementId) {
-                  setOverviewAnchorEngagementId(engagementId);
-                }
-              }).catch(() => {});
-            }
+            applyFetchedOverview(parsed, markers);
           } else if (!hasStableOverviewData) {
             setMetabolicAgeValue('-');
             setPositiveWinsData(null);
@@ -1357,15 +1616,11 @@ const HomePage = ({
             setHomeBloodMarkersForSection([]);
             setIsNoDataHome(true);
             setNoDataStage('welcome');
+          } else {
+            commitBloodMarkers(markers);
           }
           setIsOverviewResolved(true);
         }
-
-        void bloodPromise.then((markers) => {
-          if (isActive && committedB2c) {
-            setHomeBloodMarkersForSection(markers);
-          }
-        });
       } catch {
         if (isActive) {
           if (!hasStableOverviewData) {
@@ -1387,7 +1642,11 @@ const HomePage = ({
       isActive = false;
     };
   }, [
+    commitBloodMarkers,
+    commitOverviewSnapshot,
     forceRefreshFromProfile,
+    forceScheduledPreview,
+    forceSlotPassedPreview,
     hasStableOverviewData,
     homePreloadComplete,
     preloadedData,
@@ -1397,13 +1656,25 @@ const HomePage = ({
   useEffect(() => {
     let cancelled = false;
 
-    if (!isOverviewResolved) {
+    if (forceSlotPassedPreview) {
+      setUpcomingSlotNormalized(PREVIEW_SLOT_PASSED_SLOT);
+      setUpcomingSlotStatus('ready');
+      setB2cSlotEnded(true);
+      setIsNoDataHome(true);
+      setNoDataStage('slot_passed');
       return undefined;
     }
 
-    if (!isNoDataHome) {
-      setUpcomingSlotStatus('idle');
-      setUpcomingSlotNormalized(null);
+    if (forceScheduledPreview) {
+      setUpcomingSlotNormalized(PREVIEW_B2C_SCHEDULED_SLOT);
+      setUpcomingSlotStatus('ready');
+      setB2cSlotEnded(false);
+      setIsNoDataHome(true);
+      setNoDataStage('camp_scheduled');
+      return undefined;
+    }
+
+    if (!isOverviewResolved) {
       return undefined;
     }
 
@@ -1432,7 +1703,7 @@ const HomePage = ({
     return () => {
       cancelled = true;
     };
-  }, [isOverviewResolved, isNoDataHome, forceRefreshFromProfile]);
+  }, [isOverviewResolved, isNoDataHome, forceRefreshFromProfile, forceScheduledPreview, forceSlotPassedPreview]);
 
   // New upcoming slot = new camp cycle; don't reuse stale questionnaire submitted/draft caches.
   useEffect(() => {
@@ -1479,6 +1750,14 @@ const HomePage = ({
     forceRefreshFromProfile,
   ]);
 
+  const openReturningUserJourneyView = () => {
+    setIsReturningUserJourneyView(true);
+  };
+
+  const handleBackFromReturningJourney = () => {
+    setIsReturningUserJourneyView(false);
+  };
+
   const handleMenuClick = () => {
     console.log('Menu clicked');
     if (onNavigateToProfile) {
@@ -1489,6 +1768,9 @@ const HomePage = ({
   const handleNavigate = (itemId) => {
     console.log('Navigating to:', itemId);
     setIsDownloadMenuOpen(false);
+    if (itemId !== 'home' && isReturningUserJourneyView) {
+      setIsReturningUserJourneyView(false);
+    }
     if (itemId === 'packages' && onNavigateToPackages) {
       onNavigateToPackages();
       return;
@@ -1501,6 +1783,11 @@ const HomePage = ({
 
     if (itemId === 'super-club' && onNavigateToSuperClub) {
       onNavigateToSuperClub();
+      return;
+    }
+
+    if (itemId === 'cura' && onOpenCura) {
+      onOpenCura();
       return;
     }
 
@@ -1531,12 +1818,165 @@ const HomePage = ({
     setIsDownloadMenuOpen(false);
   };
 
-  // Bio-AI opens the bundled demo PDF; Blood stays showcase-only.
-  const handleDownloadBioAiReport = () => {
-    openBioAiHealthReport();
-    setIsDownloadMenuOpen(false);
+  const handleDownloadBioAiReport = async () => {
+    if (downloadingReportKind !== null) {
+      return;
+    }
+
+    setDownloadingReportKind('bio-ai');
+
+    try {
+      const assessmentId = await getLatestMetsightsBasicOrProAssessmentIdCached();
+      if (!Number.isFinite(assessmentId) || assessmentId <= 0) {
+        throw new Error('No Metsights Basic or Pro report available yet.');
+      }
+
+      const fixedBioAiPdfUrl = getFixedBioAiReportPdfUrl(assessmentId);
+      if (fixedBioAiPdfUrl) {
+        const link = document.createElement('a');
+        link.href = fixedBioAiPdfUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setIsDownloadMenuOpen(false);
+        return;
+      }
+
+      let reportUrl = null;
+      if (DEMO_MODE) {
+        const body = await resolveDemoRequest({
+          path: `/reports/${assessmentId}/bio-ai/pdf`,
+          method: 'GET',
+        });
+        reportUrl = body?.data?.report_url || body?.report_url;
+      } else {
+        if (!BACKEND_ENABLED) {
+          throw new Error('Backend base URL is not configured.');
+        }
+
+        const accessToken = getAccessToken();
+        if (!accessToken) {
+          throw new Error('You are not logged in.');
+        }
+
+        const response = await fetch(`${BACKEND_BASE_URL}/reports/${assessmentId}/bio-ai/pdf`, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        });
+
+        const body = await parseResponseBody(response);
+
+        if (!response.ok) {
+          throw new Error(body?.message || body?.detail || 'Failed to download report.');
+        }
+
+        reportUrl = body?.data?.report_url || body?.report_url;
+      }
+
+      if (!reportUrl || typeof reportUrl !== 'string') {
+        throw new Error('Report URL is missing from API response.');
+      }
+
+      const link = document.createElement('a');
+      link.href = reportUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setIsDownloadMenuOpen(false);
+    } catch (error) {
+      console.error('Failed to download Bio-AI report PDF:', error);
+      window.alert(error?.message || 'Failed to download report. Please try again.');
+    } finally {
+      setDownloadingReportKind(null);
+    }
   };
-  const handleDownloadBloodReport = () => {};
+
+  const handleDownloadBloodReport = async () => {
+    if (downloadingReportKind !== null) {
+      return;
+    }
+
+    setDownloadingReportKind('blood');
+
+    try {
+      const assessmentId = await getLatestMetsightsBasicOrProAssessmentIdCached();
+      if (!Number.isFinite(assessmentId) || assessmentId <= 0) {
+        throw new Error('No Metsights Basic or Pro report available yet.');
+      }
+
+      const fixedBloodPdfUrl = getFixedBloodReportPdfUrl(assessmentId);
+      if (fixedBloodPdfUrl) {
+        const link = document.createElement('a');
+        link.href = fixedBloodPdfUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setIsDownloadMenuOpen(false);
+        return;
+      }
+
+      let reportUrl = null;
+      if (DEMO_MODE) {
+        const body = await resolveDemoRequest({
+          path: `/reports/${assessmentId}/blood-parameters/pdf`,
+          method: 'GET',
+        });
+        reportUrl = body?.data?.report_url || body?.report_url;
+      } else {
+        const accessToken = getAccessToken();
+        if (!accessToken) {
+          throw new Error('You are not logged in.');
+        }
+
+        if (!BACKEND_ENABLED) {
+          throw new Error('Backend base URL is not configured.');
+        }
+
+        const response = await fetch(`${BACKEND_BASE_URL}/reports/${assessmentId}/blood-parameters/pdf`, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        });
+
+        const body = await parseResponseBody(response);
+
+        if (!response.ok) {
+          throw new Error(body?.message || body?.detail || 'Failed to download report.');
+        }
+
+        reportUrl = body?.data?.report_url || body?.report_url;
+      }
+
+      if (!reportUrl || typeof reportUrl !== 'string') {
+        throw new Error('Report URL is missing from API response.');
+      }
+
+      const link = document.createElement('a');
+      link.href = reportUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setIsDownloadMenuOpen(false);
+    } catch (error) {
+      console.error('Failed to download Blood Parameters report PDF:', error);
+      window.alert(error?.message || 'Failed to download report. Please try again.');
+    } finally {
+      setDownloadingReportKind(null);
+    }
+  };
 
   const handleHealthScanCircleClick = (item) => {
     const tabByLabel = {
@@ -1581,19 +2021,19 @@ const HomePage = ({
     }
   };
 
-  const handleChecklistScroll = (event) => {
-    const element = event.currentTarget;
-    const maxScroll = element.scrollHeight - element.clientHeight;
+  const healthSpanIndexSection = showHealthSpanScores ? (
+    <HealthParametersSection
+      data={[
+        { percentage: healthSpanScores?.fitnessScore ?? null, label: 'Fitness score' },
+        { percentage: healthSpanScores?.nutritionScore ?? null, label: 'Nutrition score' },
+        { percentage: healthSpanScores?.lifestyleScore ?? null, label: 'Lifestyle score' },
+      ]}
+      onSeeMore={handleHealthScanSeeMore}
+      onCardClick={handleHealthScanCircleClick}
+    />
+  ) : null;
 
-    if (maxScroll <= 0) {
-      setChecklistScrollProgress(0);
-      return;
-    }
-
-    setChecklistScrollProgress(element.scrollTop / maxScroll);
-  };
-
-  if (isNoDataHome) {
+  if (showJourneyScreens) {
     // Always wait for upcoming-slot resolution before choosing a no-data sub-screen.
     // This removes transient flashes (e.g. generic welcome) before final state is known.
     if (upcomingSlotStatus !== 'ready') {
@@ -1617,11 +2057,22 @@ const HomePage = ({
       return (
         <div className="home-page home-page--no-data">
           <header className="home-page-no-data__topbar">
-            <button className="home-page-no-data__icon-btn" type="button" onClick={handleMenuClick} aria-label="Menu">
-              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                <path d="M24.5 14C24.5033 16.0846 23.8833 18.1225 22.7197 19.852C21.76 21.2835 20.4623 22.4565 18.9415 23.2672C17.4206 24.0779 15.7234 24.5013 14 24.5C12.2766 24.5013 10.5794 24.0779 9.05852 23.2672C7.53766 22.4565 6.24001 21.2835 5.28033 19.852C4.36652 18.4898 3.78455 16.9325 3.58109 15.3049C3.37763 13.6772 3.55833 12.0246 4.10871 10.4793C4.65908 8.93412 5.56383 7.53935 6.75041 6.40682C7.937 5.27429 9.37241 4.43552 10.9416 3.95774C12.5108 3.47995 14.1701 3.37645 15.7865 3.65553C17.4028 3.93461 18.9314 4.5885 20.2495 5.5648C21.5676 6.54109 22.6387 7.81262 23.3768 9.27746C24.1149 10.7423 24.4996 12.3597 24.5 14Z" stroke="white" strokeWidth="1.75" />
-                <path d="M15.4574 10.4998C15.4574 11.3048 14.8041 11.9582 13.9991 11.9582V13.7082C14.85 13.7082 15.6661 13.3702 16.2677 12.7685C16.8694 12.1668 17.2074 11.3507 17.2074 10.4998H15.4574ZM13.9991 11.9582C13.1941 11.9582 12.5408 11.3048 12.5408 10.4998H10.7908C10.7908 11.3507 11.1288 12.1668 11.7305 12.7685C12.3322 13.3702 13.1482 13.7082 13.9991 13.7082V11.9582ZM12.5408 10.4998C12.5408 9.69484 13.1941 9.0415 13.9991 9.0415V7.2915C13.1482 7.2915 12.3322 7.62952 11.7305 8.2312C11.1288 8.83288 10.7908 9.64893 10.7908 10.4998H12.5408ZM13.9991 9.0415C14.8041 9.0415 15.4574 9.69484 15.4574 10.4998H17.2074C17.2074 9.64893 16.8694 8.83288 16.2677 8.2312C15.6661 7.62952 14.85 7.2915 13.9991 7.2915V9.0415ZM6.02611 20.8318L5.18728 20.5822L5.05078 21.0395L5.36228 21.4012L6.02611 20.8318ZM21.9721 20.8318L22.6371 21.4023L22.9474 21.0407L22.8109 20.5822L21.9721 20.8318ZM10.4991 18.3748H17.4991V16.6248H10.4991V18.3748ZM10.4991 16.6248C9.30564 16.6245 8.14395 17.0095 7.18687 17.7225C6.2298 18.4356 5.52849 19.4385 5.18728 20.5822L6.86495 21.0815C7.09857 20.2992 7.57845 19.6132 8.23323 19.1256C8.888 18.6379 9.68269 18.3746 10.4991 18.3748V16.6248ZM13.9991 23.6248C12.6101 23.6264 11.2373 23.3266 9.97538 22.7461C8.71348 22.1657 7.59255 21.3183 6.68995 20.2625L5.36228 21.4012C6.42915 22.6483 7.75376 23.6504 9.24482 24.3363C10.7359 25.0221 12.3579 25.3764 13.9991 25.3748V23.6248ZM17.4991 18.3748C19.2141 18.3748 20.6666 19.5158 21.1333 21.0815L22.8109 20.5822C22.4697 19.4385 21.7684 18.4356 20.8114 17.7225C19.8543 17.0095 18.6926 16.6245 17.4991 16.6248V18.3748ZM21.3083 20.2625C20.4057 21.3183 19.2847 22.1657 18.0228 22.7461C16.761 23.3266 15.3881 23.6264 13.9991 23.6248V25.3748C15.6403 25.3764 17.2624 25.0221 18.7534 24.3363C20.2445 23.6504 21.5702 22.6495 22.6371 21.4023L21.3083 20.2625Z" fill="white" />
-              </svg>
+            <button
+              className="home-page-no-data__icon-btn"
+              type="button"
+              onClick={isReturningUserJourneyView ? handleBackFromReturningJourney : handleMenuClick}
+              aria-label={isReturningUserJourneyView ? 'Go back' : 'Menu'}
+            >
+              {isReturningUserJourneyView ? (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M15 18L9 12L15 6" stroke="white" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                  <path d="M24.5 14C24.5033 16.0846 23.8833 18.1225 22.7197 19.852C21.76 21.2835 20.4623 22.4565 18.9415 23.2672C17.4206 24.0779 15.7234 24.5013 14 24.5C12.2766 24.5013 10.5794 24.0779 9.05852 23.2672C7.53766 22.4565 6.24001 21.2835 5.28033 19.852C4.36652 18.4898 3.78455 16.9325 3.58109 15.3049C3.37763 13.6772 3.55833 12.0246 4.10871 10.4793C4.65908 8.93412 5.56383 7.53935 6.75041 6.40682C7.937 5.27429 9.37241 4.43552 10.9416 3.95774C12.5108 3.47995 14.1701 3.37645 15.7865 3.65553C17.4028 3.93461 18.9314 4.5885 20.2495 5.5648C21.5676 6.54109 22.6387 7.81262 23.3768 9.27746C24.1149 10.7423 24.4996 12.3597 24.5 14Z" stroke="white" strokeWidth="1.75" />
+                  <path d="M15.4574 10.4998C15.4574 11.3048 14.8041 11.9582 13.9991 11.9582V13.7082C14.85 13.7082 15.6661 13.3702 16.2677 12.7685C16.8694 12.1668 17.2074 11.3507 17.2074 10.4998H15.4574ZM13.9991 11.9582C13.1941 11.9582 12.5408 11.3048 12.5408 10.4998H10.7908C10.7908 11.3507 11.1288 12.1668 11.7305 12.7685C12.3322 13.3702 13.1482 13.7082 13.9991 13.7082V11.9582ZM12.5408 10.4998C12.5408 9.69484 13.1941 9.0415 13.9991 9.0415V7.2915C13.1482 7.2915 12.3322 7.62952 11.7305 8.2312C11.1288 8.83288 10.7908 9.64893 10.7908 10.4998H12.5408ZM13.9991 9.0415C14.8041 9.0415 15.4574 9.69484 15.4574 10.4998H17.2074C17.2074 9.64893 16.8694 8.83288 16.2677 8.2312C15.6661 7.62952 14.85 7.2915 13.9991 7.2915V9.0415ZM6.02611 20.8318L5.18728 20.5822L5.05078 21.0395L5.36228 21.4012L6.02611 20.8318ZM21.9721 20.8318L22.6371 21.4023L22.9474 21.0407L22.8109 20.5822L21.9721 20.8318ZM10.4991 18.3748H17.4991V16.6248H10.4991V18.3748ZM10.4991 16.6248C9.30564 16.6245 8.14395 17.0095 7.18687 17.7225C6.2298 18.4356 5.52849 19.4385 5.18728 20.5822L6.86495 21.0815C7.09857 20.2992 7.57845 19.6132 8.23323 19.1256C8.888 18.6379 9.68269 18.3746 10.4991 18.3748V16.6248ZM13.9991 23.6248C12.6101 23.6264 11.2373 23.3266 9.97538 22.7461C8.71348 22.1657 7.59255 21.3183 6.68995 20.2625L5.36228 21.4012C6.42915 22.6483 7.75376 23.6504 9.24482 24.3363C10.7359 25.0221 12.3579 25.3764 13.9991 25.3748V23.6248ZM17.4991 18.3748C19.2141 18.3748 20.6666 19.5158 21.1333 21.0815L22.8109 20.5822C22.4697 19.4385 21.7684 18.4356 20.8114 17.7225C19.8543 17.0095 18.6926 16.6245 17.4991 16.6248V18.3748ZM21.3083 20.2625C20.4057 21.3183 19.2847 22.1657 18.0228 22.7461C16.761 23.3266 15.3881 23.6264 13.9991 23.6248V25.3748C15.6403 25.3764 17.2624 25.0221 18.7534 24.3363C20.2445 23.6504 21.5702 22.6495 22.6371 21.4023L21.3083 20.2625Z" fill="white" />
+                </svg>
+              )}
             </button>
             <span className="home-page-no-data__topbar-spacer" aria-hidden="true" />
           </header>
@@ -1659,22 +2110,7 @@ const HomePage = ({
             </div>
           </div>
 
-          {!slotNorm.isB2b ? (
-            <HomeHealthSpanIndexLockedStack
-              onCompleteAssessment={openQuestionnaireFromFitprintLock}
-              ariaLabel="Health Span Index locked until after your test"
-              postSubmitAwaitingReports={false}
-              showCompleteAssessmentButton={false}
-              unlockMessage="Unlock your Health Scores after the Test"
-            />
-          ) : healthSpanLockedNoFitprint ? (
-            <HomeHealthSpanIndexLockedStack
-              onCompleteAssessment={openQuestionnaireFromFitprintLock}
-              ariaLabel="Health Span Index locked until FitPrint assessment is completed"
-              postSubmitAwaitingReports={fitprintGapAwaitingReports}
-              showCompleteAssessmentButton={showFitprintGapQuestionnaireCta}
-            />
-          ) : null}
+          {healthSpanIndexSection}
 
           <NavBar defaultActive="home" onNavigate={handleNavigate} />
         </div>
@@ -1683,10 +2119,16 @@ const HomePage = ({
 
     if (noDataStage === 'b2c_sample_collected') {
       return (
-        <div className="home-page home-page--no-data-analyzing home-page--b2c-sample-collected">
+        <div
+          className={`home-page home-page--no-data-analyzing home-page--b2c-sample-collected${
+            showHealthQuestionnaireCta ? ' home-page--reassessment-banner-tall' : ''
+          }`}
+        >
           <Header
             name={userName}
             onMenuClick={handleMenuClick}
+            leadingMode={isReturningUserJourneyView ? 'back' : 'profile'}
+            onBackClick={handleBackFromReturningJourney}
           />
 
           <section className="home-page-analyzing__hero">
@@ -1702,42 +2144,11 @@ const HomePage = ({
             </div>
           </section>
 
-          <section className="home-page-analyzing__card">
-            <h3>Status Timeline</h3>
-            <div className="home-page-analyzing__timeline">
-              {b2cSampleCollectedTimeline.map((item, index) => (
-                <div key={item.id} className="home-page-analyzing__timeline-row">
-                  <div className="home-page-analyzing__timeline-rail" aria-hidden="true">
-                    <span
-                      className={`home-page-analyzing__timeline-node home-page-analyzing__timeline-node--${
-                        item.state === 'current' ? 'current' : item.state
-                      }`}
-                    >
-                      {item.state === 'done' ? <ChecklistTickIcon /> : null}
-                    </span>
-                    {index < b2cSampleCollectedTimeline.length - 1 ? (
-                      <span className="home-page-analyzing__timeline-line is-muted" />
-                    ) : null}
-                  </div>
-                  <p
-                    className={`home-page-analyzing__timeline-label home-page-analyzing__timeline-label--${
-                      item.state === 'current' ? 'active' : item.state
-                    }`}
-                  >
-                    {item.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
+          <div className="home-page-analyzing__card home-page-analyzing__card--status-wrap">
+            <StatusTimelineCard steps={b2cSampleCollectedTimeline} />
+          </div>
 
-          {showHealthQuestionnaireCta ? (
-            <div className="home-page-b2b__cta-wrap">
-              <button type="button" className="home-page-b2b__cta" onClick={openB2bQuestionnaire}>
-                Complete your Health Assessment
-              </button>
-            </div>
-          ) : null}
+          {renderJourneyHealthAssessmentSheet({ collectionComplete: true })}
 
           <NavBar defaultActive="home" onNavigate={handleNavigate} />
         </div>
@@ -1745,18 +2156,22 @@ const HomePage = ({
     }
 
     if (noDataStage === 'analyzing' || noDataStage === 'analyzing_questionnaire_pending') {
-      const timelineItems = noDataStage === 'analyzing_questionnaire_pending'
+      const timelineItems = noDataStage === 'analyzing_questionnaire_pending' || !isQuestionnaireSubmitted
         ? analyzingQuestionnairePendingTimeline
         : analyzingTimelineItems;
-      const lineMutedAfterIndex = noDataStage === 'analyzing_questionnaire_pending' ? 1 : 2;
-      const showQuestionnaireCta = noDataStage === 'analyzing_questionnaire_pending'
-        && showHealthQuestionnaireCta;
+      const showQuestionnaireCta = showHealthQuestionnaireCta;
 
       return (
-        <div className="home-page home-page--no-data-analyzing">
+        <div
+          className={`home-page home-page--no-data-analyzing${
+            showQuestionnaireCta ? ' home-page--reassessment-banner-tall' : ''
+          }`}
+        >
           <Header
             name={userName}
             onMenuClick={handleMenuClick}
+            leadingMode={isReturningUserJourneyView ? 'back' : 'profile'}
+            onBackClick={handleBackFromReturningJourney}
           />
 
           <section className="home-page-analyzing__hero">
@@ -1772,61 +2187,15 @@ const HomePage = ({
             </div>
           </section>
 
-          <section className="home-page-analyzing__card">
-            <h3>Status Timeline</h3>
-            <div className="home-page-analyzing__timeline">
-              {timelineItems.map((item, index) => (
-                <div key={item.id} className="home-page-analyzing__timeline-row">
-                  <div className="home-page-analyzing__timeline-rail" aria-hidden="true">
-                    <span
-                      className={`home-page-analyzing__timeline-node home-page-analyzing__timeline-node--${
-                        item.state === 'current' ? 'current' : item.state
-                      }`}
-                    >
-                      {item.state === 'done' ? <ChecklistTickIcon /> : null}
-                    </span>
-                    {index < timelineItems.length - 1 ? (
-                      <span
-                        className={`home-page-analyzing__timeline-line${
-                          index === lineMutedAfterIndex ? ' is-muted' : ''
-                        }`}
-                      />
-                    ) : null}
-                  </div>
-                  <p
-                    className={`home-page-analyzing__timeline-label home-page-analyzing__timeline-label--${
-                      item.state === 'current' ? 'active' : item.state
-                    }`}
-                  >
-                    {item.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
+          <div className="home-page-analyzing__card home-page-analyzing__card--status-wrap">
+            <StatusTimelineCard steps={timelineItems} />
+          </div>
 
-          <section className="home-page-analyzing__card">
-            <div className="home-page-analyzing__next-head">
-              <span className="home-page-analyzing__info-badge" aria-hidden="true">
-                <InfoCircleIcon />
-              </span>
-              <h3>What happens next?</h3>
-            </div>
+          <div className="home-page-analyzing__card home-page-analyzing__card--status-wrap">
+            <WhatHappensNextCard />
+          </div>
 
-            <ul className="home-page-analyzing__next-list">
-              {analyzingNextItems.map((text) => (
-                <li key={text}>{text}</li>
-              ))}
-            </ul>
-          </section>
-
-          {showQuestionnaireCta ? (
-            <div className="home-page-b2b__cta-wrap">
-              <button type="button" className="home-page-b2b__cta" onClick={openB2bQuestionnaire}>
-                Complete your Health Assessment
-              </button>
-            </div>
-          ) : null}
+          {renderJourneyHealthAssessmentSheet({ collectionComplete: true })}
 
           <NavBar defaultActive="home" onNavigate={handleNavigate} />
         </div>
@@ -1835,6 +2204,11 @@ const HomePage = ({
 
     if (noDataStage === 'camp_scheduled') {
       const isB2cScheduled = slotNorm.isB2c;
+      const bloodCollectionStart = parseSlotBoundaryDate(slotNorm.engagementDateRaw, slotNorm.slotStart);
+      const bloodActionsClosed = Boolean(
+        bloodCollectionStart
+        && Date.now() >= bloodCollectionStart.getTime() - (12 * 60 * 60 * 1000),
+      );
       const slotWindowTitle = isB2cScheduled
         ? formatB2cTestingWindowTitle(slotNorm)
         : [formatSlotTimeLabel(slotNorm.slotStart), formatSlotTimeLabel(slotNorm.slotEnd)]
@@ -1848,16 +2222,41 @@ const HomePage = ({
       const showSlotLocation = Boolean(slotLocationLines.primary);
       const showCampQuestionnaireCta = showHealthQuestionnaireCta;
       const campHeroTitle = slotNorm.isB2b ? 'Your Health Camp is Scheduled' : 'Your Test is Scheduled';
+      const locationRow = showSlotLocation
+        ? {
+          id: 'location',
+          icon: 'location',
+          title: slotLocationLines.primary,
+          sub: slotLocationLines.secondary,
+        }
+        : null;
+      const slotCardRows = (isB2cScheduled
+        ? [
+          { id: 'window', icon: 'time', title: slotWindowTitle, sub: 'Collection Window' },
+          locationRow,
+        ]
+        : [
+          { id: 'window', icon: 'time', title: slotWindowTitle, sub: 'Testing Window' },
+          {
+            id: 'engagement-date',
+            icon: 'calendar',
+            title: engagementDateParts.primary,
+            sub: engagementDateParts.secondary,
+          },
+          locationRow,
+        ]).filter(Boolean);
 
       return (
         <div
           className={`home-page home-page--no-data-scheduled${
             slotNorm.isB2b ? ' home-page--b2b-camp' : ' home-page--b2c-scheduled'
-          }${showCampQuestionnaireCta ? ' home-page--camp-scheduled-cta' : ''}`}
+          }${showCampQuestionnaireCta ? ' home-page--reassessment-banner-tall' : ''}`}
         >
           <Header
             name={userName}
             onMenuClick={handleMenuClick}
+            leadingMode={isReturningUserJourneyView ? 'back' : 'profile'}
+            onBackClick={handleBackFromReturningJourney}
           />
 
           <section className="home-page-scheduled__hero">
@@ -1897,110 +2296,107 @@ const HomePage = ({
             </div>
           </section>
 
-          <section className="home-page-scheduled__card home-page-b2b__slot-card">
-            <div className="home-page-b2b__slot-head">
-              <h3 className="home-page-b2b__slot-title">Your Assigned Slot</h3>
-              {slotNorm.isB2b ? (
-                <span className="home-page-b2b__arrive-pill">
-                  Arrive 10 mins early
+          <div className="home-page-scheduled__card home-page-scheduled__card--home-collection-wrap">
+            <SlotDetailsCard
+              title={isB2cScheduled ? 'Home Collection' : 'Your Assigned Slot'}
+              pill={slotNorm.isB2b ? 'Arrive 10 mins early' : null}
+              rows={slotCardRows}
+              statusText={isB2cScheduled ? 'Your Health Companion is on the way' : null}
+              onReschedule={
+                isB2cScheduled && !bloodActionsClosed && typeof onOpenAllAppointments === 'function'
+                  ? onOpenAllAppointments
+                  : null
+              }
+            />
+          </div>
+
+          <PrepStepsDeck />
+
+          {renderJourneyHealthAssessmentSheet({
+            collectionComplete: false,
+            showBloodCollectionRow: true,
+          })}
+
+          <NavBar defaultActive="home" onNavigate={handleNavigate} />
+        </div>
+      );
+    }
+
+    if (noDataStage === 'slot_passed') {
+      const slotLocationLines = formatSlotLocationLines(slotNorm);
+      const cabinTitle = slotLocationLines.primary || 'Collection Cabin';
+      const cabinSub = slotLocationLines.secondary || '';
+      const showCampQuestionnaireCta = showHealthQuestionnaireCta;
+
+      return (
+        <div
+          className={`home-page home-page--no-data-scheduled home-page--b2b-camp home-page--slot-passed${
+            showCampQuestionnaireCta ? ' home-page--reassessment-banner-tall' : ''
+          }`}
+        >
+          <Header
+            name={userName}
+            onMenuClick={handleMenuClick}
+            leadingMode={isReturningUserJourneyView ? 'back' : 'profile'}
+            onBackClick={handleBackFromReturningJourney}
+          />
+
+          <section className="home-page-scheduled__hero">
+            <div className="home-page-scheduled__hero-inner">
+              <div
+                className="home-page-scheduled__clock-wrap home-page-scheduled__clock-wrap--camp-hero home-page-scheduled__clock-wrap--passed"
+                aria-hidden="true"
+              >
+                <span className="home-page-scheduled__clock-glow home-page-scheduled__clock-glow--passed" />
+                <div className="home-page-scheduled__clock-stack">
+                  <img
+                    src={clockCircleSrc}
+                    alt=""
+                    className="home-page-scheduled__clock-circle"
+                    width={105}
+                    height={105}
+                    decoding="async"
+                  />
+                  <img
+                    src={clockHandsSrc}
+                    alt=""
+                    className="home-page-scheduled__clock-hands"
+                    width={34}
+                    height={46}
+                    decoding="async"
+                  />
+                </div>
+                <span className="home-page-scheduled__warning-badge">
+                  <img src={slotPassedWarningSrc} alt="" width={26} height={24} decoding="async" />
                 </span>
-              ) : null}
-            </div>
-            <div className="home-page-scheduled__time-place">
-              <div className="home-page-scheduled__line-item">
-                <div className="home-page-scheduled__icon-box" aria-hidden="true">
-                  <TimeRowIcon />
-                </div>
-                <div className="home-page-scheduled__line-copy">
-                  <p className="home-page-scheduled__line-title">{slotWindowTitle}</p>
-                  <p className="home-page-scheduled__line-sub">Testing Window</p>
-                </div>
               </div>
-              {isB2cScheduled ? (
-                showSlotLocation ? (
-                  <div className="home-page-scheduled__line-item">
-                    <div className="home-page-scheduled__icon-box" aria-hidden="true">
-                      <LocationRowIcon />
-                    </div>
-                    <div className="home-page-scheduled__line-copy">
-                      <p className="home-page-scheduled__line-title">{slotLocationLines.primary}</p>
-                      {slotLocationLines.secondary ? (
-                        <p className="home-page-scheduled__line-sub">{slotLocationLines.secondary}</p>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : null
-              ) : (
-                <>
-                  <div className="home-page-scheduled__line-item">
-                    <div className="home-page-scheduled__icon-box" aria-hidden="true">
-                      <SlotDateCalendarIcon />
-                    </div>
-                    <div className="home-page-scheduled__line-copy">
-                      <p className="home-page-scheduled__line-title">{engagementDateParts.primary}</p>
-                      <p className="home-page-scheduled__line-sub">{engagementDateParts.secondary}</p>
-                    </div>
-                  </div>
-                  {showSlotLocation ? (
-                    <div className="home-page-scheduled__line-item">
-                      <div className="home-page-scheduled__icon-box" aria-hidden="true">
-                        <LocationRowIcon />
-                      </div>
-                      <div className="home-page-scheduled__line-copy">
-                        <p className="home-page-scheduled__line-title">{slotLocationLines.primary}</p>
-                        {slotLocationLines.secondary ? (
-                          <p className="home-page-scheduled__line-sub">{slotLocationLines.secondary}</p>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-                </>
-              )}
-            </div>
-          </section>
-
-          <section
-            className={`home-page-scheduled__card home-page-scheduled__prep${
-              showCampQuestionnaireCta ? ' home-page-scheduled__prep--cta-visible' : ''
-            }`}
-          >
-            <div className="home-page-scheduled__prep-head">
-              <PrepIcon />
-              <div className="home-page-scheduled__prep-head-copy">
-                <h3>Preparation Checklist</h3>
-                <p>Complete all</p>
-              </div>
-            </div>
-
-            <div className="home-page-scheduled__divider" aria-hidden="true" />
-
-            <div className="home-page-scheduled__checklist-wrap">
-              <div className="home-page-scheduled__checklist-list" onScroll={handleChecklistScroll}>
-                {b2bCampChecklistItems.map((item) => (
-                  <div key={item} className="home-page-scheduled__checklist-item">
-                    <span className="home-page-scheduled__check-icon" aria-hidden="true">
-                      <ChecklistTickIcon />
-                    </span>
-                    <p>{item}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="home-page-scheduled__scroll-indicator" aria-hidden="true">
-                <span
-                  className="home-page-scheduled__scroll-thumb"
-                  style={{ top: `${7 + checklistScrollProgress * 60.933}px` }}
-                />
+              <div className="home-page-scheduled__hero-copy">
+                <h2>Your Slot has Passed</h2>
               </div>
             </div>
           </section>
 
-          {showCampQuestionnaireCta ? (
-            <div className="home-page-b2b__cta-wrap home-page-b2b__cta-wrap--camp">
-              <button type="button" className="home-page-b2b__cta" onClick={openB2bQuestionnaire}>
-                Complete your Health Assessment
-              </button>
-            </div>
-          ) : null}
+          <div className="home-page-scheduled__card home-page-scheduled__card--home-collection-wrap">
+            <SlotDetailsCard
+              title="Collection Cabin"
+              rows={[
+                {
+                  id: 'cabin',
+                  icon: 'cabin',
+                  title: cabinTitle,
+                  sub: cabinSub,
+                },
+              ]}
+              walkInMessage={{
+                prefix: 'Walk in & complete your health check ',
+                highlight: 'now',
+              }}
+            />
+          </div>
+
+          <PrepStepsDeck />
+
+          {renderJourneyHealthAssessmentSheet({ collectionComplete: true })}
 
           <NavBar defaultActive="home" onNavigate={handleNavigate} />
         </div>
@@ -2010,8 +2406,15 @@ const HomePage = ({
     return null;
   }
 
+  const showReassessmentUpdateNeeded = showReassessmentUpdateCta && !isQuestionnaireSubmitted;
+  // Keep Update Health Assessment after the blood slot has lapsed / sample is collected.
+  const showReassessmentSheet = showReassessmentBanner
+    && !isReturningUserJourneyView
+    && (slotNorm.hasScheduledSlot || showReassessmentUpdateNeeded);
+  const reassessmentCollectionComplete = showReassessmentSheet && !slotNorm.hasScheduledSlot;
+
   return (
-    <div className={`home-page${showReassessmentBanner ? ' home-page--reassessment-banner' : ''}`}>
+    <div className={`home-page${showReassessmentSheet ? ' home-page--reassessment-banner' : ''}${showReassessmentSheet && showReassessmentUpdateNeeded ? ' home-page--reassessment-banner-tall' : ''}`}>
       {isDownloadMenuOpen ? (
         <button
           type="button"
@@ -2035,33 +2438,8 @@ const HomePage = ({
         absoluteMetabolicAge={metabolicOrbProps.absoluteMetabolicAge}
       />
 
-      {/* Health Span Index: never flash locked while lock check is still in flight */}
-      {showHealthSpanLocked ? (
-        <div className="health-parameters">
-          <HomeHealthSpanIndexLockedStack
-            onCompleteAssessment={openQuestionnaireFromFitprintLock}
-            ariaLabel="Health Span Index locked until FitPrint assessment is completed"
-            postSubmitAwaitingReports={fitprintGapAwaitingReports}
-            showCompleteAssessmentButton={showFitprintGapQuestionnaireCta}
-          />
-        </div>
-      ) : showHealthSpanScores ? (
-        <HealthParametersSection
-          data={[
-            { percentage: healthSpanScores?.fitnessScore ?? null, label: 'Fitness score' },
-            { percentage: healthSpanScores?.nutritionScore ?? null, label: 'Nutrition score' },
-            { percentage: healthSpanScores?.lifestyleScore ?? null, label: 'Lifestyle score' },
-          ]}
-          onSeeMore={handleHealthScanSeeMore}
-          onCardClick={handleHealthScanCircleClick}
-        />
-      ) : showHealthSpanPending ? (
-        <div
-          className="health-parameters health-parameters--pending"
-          aria-busy="true"
-          aria-label="Loading Health Span Index"
-        />
-      ) : null}
+      {/* Health Span Index: only render when scores exist; otherwise Positive Wins sits under the orb */}
+      {healthSpanIndexSection}
 
       <PositiveWinsSection apiPositiveWins={positiveWinsData} />
 
@@ -2075,24 +2453,37 @@ const HomePage = ({
         prefetchedHomeBloodMarkers={homeBloodMarkersForSection}
       />
 
+      <AllergySensitivitySection
+        onSeeMore={onNavigateToAllergySensitivity}
+        summary={reportAllergySummary}
+      />
+
+      <CancerScreeningSection
+        onSeeMore={onNavigateToCancerMarkers}
+        areas={reportCancerHome?.areas}
+        count={reportCancerHome?.count}
+      />
+
       {isDownloadMenuOpen ? (
         <div className="home-page__download-panel" role="dialog" aria-label="Reports">
           <button
             type="button"
             className="home-page__download-panel-item"
             onClick={handleDownloadBioAiReport}
-            aria-label="View Bio-AI Health Report"
+            disabled={downloadingReportKind !== null}
+            aria-busy={downloadingReportKind === 'bio-ai'}
           >
-            <span>Bio-AI Health Report</span>
+            <span>{downloadingReportKind === 'bio-ai' ? 'Downloading report...' : 'Bio-AI Health Report'}</span>
             <HomeReportEyeIcon />
           </button>
           <button
             type="button"
             className="home-page__download-panel-item"
             onClick={handleDownloadBloodReport}
-            aria-label="Blood Report (preview only)"
+            disabled={downloadingReportKind !== null}
+            aria-busy={downloadingReportKind === 'blood'}
           >
-            <span>Blood Report</span>
+            <span>{downloadingReportKind === 'blood' ? 'Downloading report...' : 'Blood Report'}</span>
             <HomeReportEyeIcon />
           </button>
         </div>
@@ -2109,8 +2500,13 @@ const HomePage = ({
       </button>
 
       <HomeReassessmentBottomSheet
-        visible={showReassessmentBanner && showHealthQuestionnaireCta}
+        visible={showReassessmentSheet}
+        collectionDateLabel={formatBloodCollectionDateLabel(slotNorm.engagementDateRaw)}
+        collectionComplete={reassessmentCollectionComplete}
+        showBloodCollectionRow={slotNorm.hasScheduledSlot || showReassessmentUpdateNeeded}
+        showUpdateAssessment={showReassessmentUpdateNeeded}
         onUpdateAssessment={openB2bQuestionnaire}
+        onViewDetails={slotNorm.hasScheduledSlot ? openReturningUserJourneyView : undefined}
       />
 
       <NavBar defaultActive="home" onNavigate={handleNavigate} />

@@ -1,6 +1,6 @@
 import React from 'react';
-import executiveFemaleCardBg from '../../images/PackagesPage/executive-female-card-bg.webp';
-import executiveMaleCardBg from '../../images/PackagesPage/executive-male-card-bg.webp';
+import executiveFemaleCardBg from '../../images/PackagesPage/executive-female-card-bg.png';
+import executiveMaleCardBg from '../../images/PackagesPage/executive-male-card-bg.png';
 import PackageFaceCard, {
   getPackageTitle,
   getPopularGenderBadges,

@@ -3,8 +3,9 @@ import {
   clearReportRequestCache,
   fetchHealthSpanIndexForPair,
   getHealthSpanIndexSourceStatus,
+  listHealthSpanIndexPairsFromRows,
 } from '../services/reportService';
-import { isFitprintGapQuestionnaireFullyComplete } from './fitprintGapCatchupCompletion';
+import { clearFitprintGapQuestionnaireSubmittedFlag } from '../services/questionnaireService';
 
 /** No published scores yet (null or all zero). */
 export const areHealthSpanScoresPending = (scores) => {
@@ -21,6 +22,8 @@ export const HEALTH_SPAN_PHASE = Object.freeze({
   LOCKED_QUESTIONNAIRE: 'locked_questionnaire',
   LOCKED_SUBMITTED: 'locked_submitted',
   NO_BASIC_PRO: 'no_basic_pro',
+  /** Basic/Pro exists, but no FitPrint instance and no HSI report to show. */
+  HIDDEN_NO_FITPRINT: 'hidden_no_fitprint',
 });
 
 const normalizeBasicProId = (resolved) => {
@@ -59,7 +62,7 @@ const tryFetchFitprintReportScores = async ({ fitprintAssessmentId, basicOrProAs
       return result.scores;
     }
   } catch {
-    // Report not ready — continue to questionnaire / locked states.
+    // Report not ready — try the next older FitPrint pair.
   }
   return null;
 };
@@ -105,24 +108,54 @@ const resolveSourcesWithOptionalAssign = async ({ ttlMs, assignFitprintIfMissing
 };
 
 /**
- * Resolve Health Span Index UI from assessments + report + questionnaire completeness.
+ * Newest FitPrint first (higher instance id). Used when several FitPrints exist
+ * so Health Span Index always prefers the latest report with scores.
+ */
+const sortPairsLatestFitprintFirst = (pairs) => (
+  [...pairs].sort((a, b) => Number(b.fitprintAssessmentId || 0) - Number(a.fitprintAssessmentId || 0))
+);
+
+/**
+ * Newest FitPrint + Basic/Pro pair that already has HSI scores.
+ * Walks every engagement pair, latest FitPrint first.
+ */
+const tryFetchLatestFilledHealthSpanScores = async ({ rows, ttlMs }) => {
+  const pairs = sortPairsLatestFitprintFirst(listHealthSpanIndexPairsFromRows(rows));
+  for (const pair of pairs) {
+    const scores = await tryFetchFitprintReportScores({
+      fitprintAssessmentId: pair.fitprintAssessmentId,
+      basicOrProAssessmentId: pair.basicOrProAssessmentId,
+      ttlMs,
+    });
+    if (scores) {
+      return {
+        scores,
+        basicOrProAssessmentId: pair.basicOrProAssessmentId,
+        fitprintAssessmentId: pair.fitprintAssessmentId,
+        engagementId: pair.engagementId,
+      };
+    }
+  }
+  return null;
+};
+
+/**
+ * Resolve Health Span Index UI from assessments + report.
  *
- * 1. Has FitPrint report (scores) → show_scores
- * 2. FitPrint assigned, no report → questionnaire on Basic/Pro (same engagement)
- *    - incomplete → locked_questionnaire + CTA
- *    - complete → locked_submitted
- * 3. No FitPrint on engagement → assign MY_FITNESS_PRINT, then repeat
+ * 1. Latest FitPrint that already has scores → show_scores
+ * 2. Anything else (no Basic/Pro, no FitPrint, FitPrint without scores) → hidden
+ *    Never surface locked HSI or a Complete Assessment CTA on this card.
  */
 export async function loadFitprintHealthSpanIndexState({
   ttlMs = 45000,
-  assignFitprintIfMissing = true,
+  assignFitprintIfMissing = false,
 } = {}) {
   const { resolved, basicProId, fitprintAssessmentId, engagementId } = await resolveSourcesWithOptionalAssign({
     ttlMs,
     assignFitprintIfMissing,
   });
 
-  if (!basicProId || resolved.status === 'fetch_error' || resolved.status === 'no_basic_or_pro') {
+  if (resolved.status === 'fetch_error') {
     return {
       phase: HEALTH_SPAN_PHASE.NO_BASIC_PRO,
       isLocked: false,
@@ -136,52 +169,43 @@ export async function loadFitprintHealthSpanIndexState({
     };
   }
 
-  if (fitprintAssessmentId) {
-    const scores = await tryFetchFitprintReportScores({
-      fitprintAssessmentId,
-      basicOrProAssessmentId: basicProId,
-      ttlMs,
-    });
-
-    if (scores) {
-      return {
-        phase: HEALTH_SPAN_PHASE.SHOW_SCORES,
-        isLocked: false,
-        basicProAssessmentId: basicProId,
-        fitprintAssessmentId,
-        engagementId: engagementId || null,
-        gapQuestionnaireComplete: true,
-        hasFitprintReport: true,
-        hasFitprintAssigned: true,
-        scores,
-      };
-    }
-  }
-
-  let gapQuestionnaireComplete = false;
-  try {
-    gapQuestionnaireComplete = await isFitprintGapQuestionnaireFullyComplete(basicProId);
-  } catch {
-    gapQuestionnaireComplete = false;
-  }
-
-  if (gapQuestionnaireComplete) {
+  const filled = await tryFetchLatestFilledHealthSpanScores({
+    rows: resolved?.rows || [],
+    ttlMs,
+  });
+  if (filled?.scores) {
+    clearFitprintGapQuestionnaireSubmittedFlag(filled.fitprintAssessmentId);
     return {
-      phase: HEALTH_SPAN_PHASE.LOCKED_SUBMITTED,
-      isLocked: true,
-      basicProAssessmentId: basicProId,
-      fitprintAssessmentId: fitprintAssessmentId || null,
-      engagementId: engagementId || null,
+      phase: HEALTH_SPAN_PHASE.SHOW_SCORES,
+      isLocked: false,
+      basicProAssessmentId: filled.basicOrProAssessmentId,
+      fitprintAssessmentId: filled.fitprintAssessmentId,
+      engagementId: filled.engagementId || engagementId || null,
       gapQuestionnaireComplete: true,
+      hasFitprintReport: true,
+      hasFitprintAssigned: true,
+      scores: filled.scores,
+      scoresFromPriorCycle: Number(filled.fitprintAssessmentId) !== Number(fitprintAssessmentId),
+    };
+  }
+
+  if (!basicProId || resolved.status === 'no_basic_or_pro') {
+    return {
+      phase: HEALTH_SPAN_PHASE.NO_BASIC_PRO,
+      isLocked: false,
+      basicProAssessmentId: null,
+      fitprintAssessmentId: null,
+      engagementId: null,
+      gapQuestionnaireComplete: false,
       hasFitprintReport: false,
-      hasFitprintAssigned: Boolean(fitprintAssessmentId),
+      hasFitprintAssigned: false,
       scores: null,
     };
   }
 
   return {
-    phase: HEALTH_SPAN_PHASE.LOCKED_QUESTIONNAIRE,
-    isLocked: true,
+    phase: HEALTH_SPAN_PHASE.HIDDEN_NO_FITPRINT,
+    isLocked: false,
     basicProAssessmentId: basicProId,
     fitprintAssessmentId: fitprintAssessmentId || null,
     engagementId: engagementId || null,
@@ -206,6 +230,17 @@ export function fitprintHealthSpanPreloadExtras(state) {
         fitprintGapQCompleteFromServer: true,
       };
     }
+    if (state?.phase === HEALTH_SPAN_PHASE.HIDDEN_NO_FITPRINT) {
+      return {
+        fitprintGapLockPreloaded: true,
+        healthSpanLockedNoFitprint: false,
+        healthSpanPhase: state.phase,
+        healthSpanScores: null,
+        healthSpanGapBasicProAssessmentId: state.basicProAssessmentId,
+        healthSpanGapEngagementId: state.engagementId,
+        fitprintGapQCompleteFromServer: false,
+      };
+    }
     return {};
   }
 
@@ -215,7 +250,8 @@ export function fitprintHealthSpanPreloadExtras(state) {
     healthSpanPhase: state.phase,
     healthSpanGapBasicProAssessmentId: state.basicProAssessmentId,
     healthSpanGapEngagementId: state.engagementId,
-    fitprintGapQCompleteFromServer: state.gapQuestionnaireComplete,
+    // Only true when FitPrint submit is confirmed — not when Pro alone has answers.
+    fitprintGapQCompleteFromServer: state.phase === HEALTH_SPAN_PHASE.LOCKED_SUBMITTED,
     healthSpanScores: null,
   };
 }
@@ -223,7 +259,11 @@ export function fitprintHealthSpanPreloadExtras(state) {
 /** Back-compat wrapper for existing imports. */
 export async function loadFitprintGapLockState(options = {}) {
   const state = await loadFitprintHealthSpanIndexState(options);
-  if (state.phase === HEALTH_SPAN_PHASE.SHOW_SCORES || state.phase === HEALTH_SPAN_PHASE.NO_BASIC_PRO) {
+  if (
+    state.phase === HEALTH_SPAN_PHASE.SHOW_SCORES
+    || state.phase === HEALTH_SPAN_PHASE.NO_BASIC_PRO
+    || state.phase === HEALTH_SPAN_PHASE.HIDDEN_NO_FITPRINT
+  ) {
     return {
       isLocked: false,
       basicProAssessmentId: state.basicProAssessmentId,

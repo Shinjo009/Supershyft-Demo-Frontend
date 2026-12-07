@@ -2,21 +2,38 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './PatientSelectionOverlay.css';
 import maleAvatar from '../../images/male-avatar.png';
 import femaleAvatar from '../../images/female-avatar.png';
-import { getMyProfiles, createMySubProfile } from '../../services/usersService';
-import { getMyProfile } from '../../services/profileService';
+import { getMyProfiles, createMySubProfile, invalidateMyProfilesCache } from '../../services/usersService';
+import { createAddressForAccount, getMyProfile, listMyAddresses } from '../../services/profileService';
 import {
+  assignGroupsToPackage,
+  createDiagnosticPackage,
+  getDiagnosticPackageTests,
   listDiagnosticPackages,
   listDiagnosticPackageFilterChips,
+  listDiagnosticTestGroups,
+  listDiagnosticTestGroupTests,
   listPublicDiagnosticPackageFilterChips,
+  removeGroupFromPackage,
 } from '../../services/diagnosticPackagesService';
 import {
+  loadRazorpayScript,
+  getDefaultRazorpayKeyId,
+} from '../../services/paymentService';
+import {
+  bookBioAiBatch,
   buildAvailableSlotsPayload,
+  buildBookPayPayload,
+  extractBioAiBookingMembers,
+  getBioAiBookingFailureMessage,
+  getPrimaryBioAiBookingId,
   buildCheckServiceAvailabilityPayload,
   buildLockSlotsPayload,
   AREA_NOT_SERVICEABLE_MESSAGE,
   checkServiceAvailability,
   chunkScheduleSlots,
+  createBookPayOrder,
   fetchAvailableSlots,
+  validateDiscountCode,
   formatApiSlotTimeToDisplay,
   formatBloodCollectionTimeSlot,
   isServiceAvailabilityDenied,
@@ -24,7 +41,7 @@ import {
   mapServiceAvailabilityByUserId,
   normalizeAvailableSlotsForUi,
 } from '../../services/bookingService';
-import { BACKEND_ENABLED, DEMO_MODE } from '../../config/appConfig';
+import { PAYMENT_DEMO_MODE, BACKEND_ENABLED } from '../../config/appConfig';
 import {
   buildResolvedAddressFromEngagement,
   buildServiceAvailabilityMapFromEngagement,
@@ -36,40 +53,123 @@ import {
   parseEngagementAddressToForm,
   resolveDraftResumeView,
 } from '../../utils/bookingDraftUtils';
+import { validateCityMatchesPincode } from '../../utils/pincodeCityMatch';
+import {
+  MAX_USER_ADDRESSES,
+  bookingFormToAddressPayload,
+  formatProfileAddressDisplay,
+  savedAddressToBookingForm,
+} from '../../utils/profileAddress';
 import { hasPersonalizedForYouRecommendations, loadPackageOnboardingResult } from '../../utils/packageRecommendationStorage';
 import PackageDetailsPage from '../../pages/PackageDetailsPage/PackageDetailsPage';
 
-/** Demo mode serves fixtures through services; treat it like a live API for booking UI. */
-const DATA_API_ENABLED = DEMO_MODE || BACKEND_ENABLED;
-
 const PATIENTS = [];
 
-const CUSTOM_TEST_CARDS = [
-  {
-    id: 'thyroid-tests',
-    title: 'Thyroid Tests',
-    salePrice: 249,
-    oldPrice: 449,
-    tags: ['General Health'],
-    tests: ['Bilirubin', 'Albumin', 'SGOT', 'SGPT', 'ALP'],
-  },
-  {
-    id: 'liver-function',
-    title: 'Liver Function',
-    salePrice: 149,
-    oldPrice: 349,
-    tags: ['General Health'],
-    tests: ['Bilirubin', 'Albumin', 'SGOT', 'SGPT', 'ALP'],
-  },
-  {
-    id: 'liver-function-plus',
-    title: 'Liver Function',
-    salePrice: 349,
-    oldPrice: 549,
-    tags: ['General Health'],
-    tests: ['Bilirubin', 'Albumin', 'SGOT', 'SGPT', 'ALP'],
-  },
-];
+const toCustomGroupNumericId = (value) => {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
+};
+
+const normalizeCustomGroupCard = (row, index = 0) => {
+  if (!row || typeof row !== 'object') {
+    return null;
+  }
+
+  const title = String(
+    row.title
+    || row.group_name
+    || row.test_group_name
+    || row.name
+    || `Test Group ${index + 1}`
+  ).trim();
+  const groupId = toCustomGroupNumericId(
+    row.groupId
+    ?? row.group_id
+    ?? row.diagnostic_test_group_id
+    ?? row.test_group_id
+    ?? row.id
+  );
+  const id = String(row.id || (groupId ? `test-group-${groupId}` : `test-group-${index}`)).trim();
+  const salePrice = Math.max(0, Math.round(Number(row.salePrice ?? row.price ?? row.sale_price ?? 0) || 0));
+  const oldPriceCandidate = Math.max(0, Math.round(Number(row.oldPrice ?? row.original_price ?? row.old_price ?? salePrice) || 0));
+  const tags = Array.isArray(row.tags)
+    ? row.tags.map((tag) => {
+      if (typeof tag === 'string' || typeof tag === 'number') {
+        return String(tag).trim();
+      }
+      return String(tag?.display_name || tag?.chip_key || tag?.name || tag?.tag_name || '').trim();
+    }).filter(Boolean)
+    : Array.isArray(row.filter_chips)
+      ? row.filter_chips.map((chip) => String(chip?.display_name || chip?.chip_key || chip?.name || '').trim()).filter(Boolean)
+      : [];
+  const tests = Array.isArray(row.tests)
+    ? row.tests.map((test) => {
+      if (typeof test === 'string' || typeof test === 'number') {
+        return String(test).trim();
+      }
+      return String(test?.test_name || test?.parameter_name || test?.name || test?.title || '').trim();
+    }).filter(Boolean)
+    : [];
+
+  return {
+    id,
+    groupId,
+    title,
+    salePrice,
+    oldPrice: oldPriceCandidate >= salePrice ? oldPriceCandidate : salePrice,
+    tags,
+    tests,
+    testsLoaded: Boolean(row.testsLoaded) || tests.length > 0,
+  };
+};
+
+const mergeCustomGroupCards = (current, incoming) => {
+  const map = new Map();
+  [...(Array.isArray(current) ? current : []), ...(Array.isArray(incoming) ? incoming : [])]
+    .map((row, index) => normalizeCustomGroupCard(row, index))
+    .filter(Boolean)
+    .forEach((card) => {
+      const existing = map.get(card.id);
+      if (!existing) {
+        map.set(card.id, card);
+        return;
+      }
+      map.set(card.id, {
+        ...existing,
+        ...card,
+        tests: card.tests.length > 0 ? card.tests : existing.tests,
+        testsLoaded: card.testsLoaded || existing.testsLoaded,
+      });
+    });
+  return Array.from(map.values());
+};
+
+const toGroupSetKey = (groupIds) => (
+  (Array.isArray(groupIds) ? groupIds : [])
+    .map((id) => Number(id))
+    .filter((id) => Number.isFinite(id) && id > 0)
+    .sort((a, b) => a - b)
+    .join(',')
+);
+
+const extractAssignedGroupIds = (payload) => {
+  const groups = Array.isArray(payload?.groups) ? payload.groups : [];
+  return groups
+    .map((group) => toCustomGroupNumericId(group?.group_id ?? group?.diagnostic_test_group_id ?? group?.id))
+    .filter(Boolean);
+};
+
+const getPossessiveLabel = (name) => {
+  const trimmed = String(name || '').trim() || 'User';
+  return trimmed.toLowerCase().endsWith('s') ? `${trimmed}'` : `${trimmed}'s`;
+};
+
+const formatCustomGroupNames = (groups) => (
+  (Array.isArray(groups) ? groups : [])
+    .map((item) => String(item?.title || '').trim())
+    .filter(Boolean)
+    .join(' • ')
+);
 
 const PACKAGE_OPTIONS = [
   {
@@ -454,12 +554,6 @@ const DownIcon = () => (
   </svg>
 );
 
-const UseSameCheckboxIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path fillRule="evenodd" clipRule="evenodd" d="M3.33333 2C2.97971 2 2.64057 2.14048 2.39052 2.39052C2.14048 2.64057 2 2.97971 2 3.33333V12.6667C2 13.0203 2.14048 13.3594 2.39052 13.6095C2.64057 13.8595 2.97971 14 3.33333 14H12.6667C13.0203 14 13.3594 13.8595 13.6095 13.6095C13.8595 13.3594 14 13.0203 14 12.6667V3.33333C14 2.97971 13.8595 2.64057 13.6095 2.39052C13.3594 2.14048 13.0203 2 12.6667 2H3.33333ZM3.33333 3.33333H12.6667V12.6667H3.33333V3.33333ZM11.3 6.53C11.3637 6.4685 11.4145 6.39494 11.4494 6.3136C11.4843 6.23227 11.5027 6.14479 11.5035 6.05627C11.5043 5.96775 11.4874 5.87996 11.4539 5.79803C11.4204 5.7161 11.3709 5.64166 11.3083 5.57907C11.2457 5.51647 11.1712 5.46697 11.0893 5.43345C11.0074 5.39993 10.9196 5.38306 10.8311 5.38383C10.7425 5.3846 10.6551 5.40299 10.5737 5.43793C10.4924 5.47287 10.4188 5.52366 10.3573 5.58733L7.05733 8.88733L5.64333 7.47333C5.58144 7.41139 5.50795 7.36225 5.42706 7.32871C5.34617 7.29517 5.25947 7.2779 5.1719 7.27787C4.99506 7.2778 4.82543 7.34799 4.70033 7.473C4.57524 7.59801 4.50493 7.76758 4.50487 7.94443C4.5048 8.12128 4.57499 8.29091 4.7 8.416L6.53867 10.2547C6.60677 10.3228 6.68763 10.3768 6.77662 10.4137C6.86561 10.4506 6.961 10.4696 7.05733 10.4696C7.15367 10.4696 7.24905 10.4506 7.33805 10.4137C7.42704 10.3768 7.5079 10.3228 7.576 10.2547L11.3 6.53Z" fill="#9A9A9A"/>
-  </svg>
-);
-
 const PackagePulseIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="14" viewBox="0 0 16 14" fill="none" aria-hidden="true">
     <path d="M14.418 6.854H12.713C12.0955 6.85282 11.5528 7.22226 11.3861 7.75738L9.77047 12.9301C9.74908 12.9961 9.68186 13.0415 9.60547 13.0415C9.52908 13.0415 9.46186 12.9961 9.44047 12.9301L5.64547 0.777879C5.62408 0.711879 5.55686 0.666504 5.48047 0.666504C5.40408 0.666504 5.33686 0.711879 5.31547 0.777879L3.69984 5.95063C3.53381 6.48353 2.9948 6.85242 2.37984 6.854H0.667969" stroke="white" strokeWidth="1.33333" strokeLinecap="round" strokeLinejoin="round"/>
@@ -582,14 +676,81 @@ const DEFAULT_FORM_DATA = {
   gender: '',
   phone: '',
   email: '',
+  city: '',
 };
 
-const RELATION_OPTIONS = ['Parent', 'Child', 'Sibling', 'Spouse', 'Friend', 'Self', 'Other'];
+/** Labels must match API SubProfileCreate.relationship literals (lowercased on submit). */
+const RELATION_OPTIONS = ['Parent', 'Child', 'Sibling', 'Spouse', 'Grandparent', 'Other'];
 const GENDER_OPTIONS = ['Male', 'Female'];
+/** Temp key so package Change on Add member binds before the profile exists. */
+const PENDING_ADD_PATIENT_ID = '__pending_add__';
+
+const ADD_REQUIRED_FIELD = 'Required Field';
+const ADD_INVALID_FORMAT = 'Invalid Format';
+const ADD_FIELD_REQUIRED = 'Field Required';
+const RE_ADD_NAME = /^(?=.*[a-zA-Z])[a-zA-Z\s'-]{1,60}$/;
+const RE_ADD_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const RE_ADD_PHONE = /^\d{10}$/;
+const RE_ADD_CITY = /^(?=.*[a-zA-Z])[a-zA-Z\s,.'-]{1,100}$/;
+
+const optionalOrInvalidAddFormat = (value, pattern) => {
+  const t = String(value).trim();
+  if (!t) return null;
+  if (!pattern.test(t)) return ADD_INVALID_FORMAT;
+  return null;
+};
+
+const requiredOrInvalidAddFormat = (value, pattern) => {
+  const t = String(value).trim();
+  if (!t) return ADD_REQUIRED_FIELD;
+  if (!pattern.test(t)) return ADD_INVALID_FORMAT;
+  return null;
+};
+
+const validateAddMemberForm = (data) => {
+  const errors = {};
+  const set = (key, msg) => {
+    if (msg) errors[key] = msg;
+  };
+
+  set('firstName', requiredOrInvalidAddFormat(data.firstName, RE_ADD_NAME));
+  set('lastName', requiredOrInvalidAddFormat(data.lastName, RE_ADD_NAME));
+  set('city', requiredOrInvalidAddFormat(data.city, RE_ADD_CITY));
+  set('phone', optionalOrInvalidAddFormat(data.phone, RE_ADD_PHONE));
+  set('email', optionalOrInvalidAddFormat(data.email, RE_ADD_EMAIL));
+
+  const ageRaw = String(data.age || '').trim();
+  if (!ageRaw) {
+    errors.age = ADD_REQUIRED_FIELD;
+  } else {
+    const age = Number.parseInt(ageRaw, 10);
+    if (Number.isNaN(age) || age < 18 || age > 99) {
+      errors.age = ADD_INVALID_FORMAT;
+    }
+  }
+
+  if (!String(data.gender || '').trim()) {
+    errors.gender = ADD_FIELD_REQUIRED;
+  }
+  if (!String(data.relation || '').trim()) {
+    errors.relation = ADD_FIELD_REQUIRED;
+  }
+
+  return errors;
+};
+
+const clearAddFieldError = (setAddFieldErrors, field) => {
+  setAddFieldErrors((prev) => {
+    if (!prev[field]) return prev;
+    const next = { ...prev };
+    delete next[field];
+    return next;
+  });
+};
 
 const DEFAULT_ADDRESS_DATA = {
-  house: '',
-  area: '',
+  addressLine1: '',
+  addressLine2: '',
   landmark: '',
   city: '',
   pincode: '',
@@ -599,13 +760,29 @@ const ADDRESS_REQUIRED_MSG = 'Required Field';
 const ADDRESS_PIN_INVALID_MSG = 'Invalid Format';
 const RE_PACKAGE_ADDRESS_PINCODE = /^\d{6}$/;
 
+const ADDRESS_FIELD_ORDER = ['addressLine1', 'addressLine2', 'landmark', 'city', 'pincode'];
+
+const formatBookingAddressDisplay = (addressData) => {
+  const line1 = String(addressData?.addressLine1 || '').trim();
+  const line2 = String(addressData?.addressLine2 || '').trim();
+  const landmark = String(addressData?.landmark || '').trim();
+  return [line1, line2, landmark].filter(Boolean).join(', ') || '-';
+};
+
 const validatePackageAddressForm = (data) => {
   const errors = {};
-  ['house', 'area', 'city'].forEach((key) => {
-    if (!String(data[key] || '').trim()) {
-      errors[key] = ADDRESS_REQUIRED_MSG;
-    }
-  });
+  if (!String(data.addressLine1 || '').trim()) {
+    errors.addressLine1 = ADDRESS_REQUIRED_MSG;
+  }
+  if (!String(data.addressLine2 || '').trim()) {
+    errors.addressLine2 = ADDRESS_REQUIRED_MSG;
+  }
+  if (!String(data.landmark || '').trim()) {
+    errors.landmark = ADDRESS_REQUIRED_MSG;
+  }
+  if (!String(data.city || '').trim()) {
+    errors.city = ADDRESS_REQUIRED_MSG;
+  }
   const pin = String(data.pincode || '').trim();
   if (!pin) {
     errors.pincode = ADDRESS_REQUIRED_MSG;
@@ -716,19 +893,35 @@ const buildAddressFromProfile = (profile) => {
   const city = String(profile?.city || profile?.state || addressParts[3] || '').trim();
 
   return {
-    house: addressParts[0] || '',
-    area: addressParts[1] || '',
+    addressLine1: addressParts[0] || '',
+    addressLine2: addressParts[1] || '',
     landmark: addressParts[2] || '',
     city,
     pincode: String(profile?.pin_code || profile?.pincode || profile?.postal_code || '').trim(),
   };
 };
 
+const pickDefaultSavedAddress = (rows) => {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return null;
+  }
+  return rows.find((row) => row.is_default) || rows[0];
+};
+
+const toResolvedAddressData = (data) => ({
+  addressLine1: String(data?.addressLine1 || '').trim(),
+  addressLine2: String(data?.addressLine2 || '').trim(),
+  landmark: String(data?.landmark || '').trim(),
+  city: String(data?.city || '').trim(),
+  pincode: String(data?.pincode || '').trim(),
+});
+
 const PatientSelectionOverlay = ({
   open,
   onClose,
   customFlow = false,
   initialPackage = null,
+  initialCustomGroups = [],
   draftEngagement = null,
   onBookingConfirmed,
 }) => {
@@ -747,16 +940,20 @@ const PatientSelectionOverlay = ({
   const [selectViewReturn, setSelectViewReturn] = useState(null);
   const [packageTargetName, setPackageTargetName] = useState('User');
   const [packageTargetPatientId, setPackageTargetPatientId] = useState(null);
-  const [phoneSame, setPhoneSame] = useState(false);
-  const [emailSame, setEmailSame] = useState(false);
   const [activeField, setActiveField] = useState('firstName');
-  const [activeAddressField, setActiveAddressField] = useState('house');
+  const [activeAddressField, setActiveAddressField] = useState('addressLine1');
   const [formData, setFormData] = useState(DEFAULT_FORM_DATA);
+  const [addFieldErrors, setAddFieldErrors] = useState({});
+  const [addSubmitError, setAddSubmitError] = useState('');
+  const [addMemberSuccess, setAddMemberSuccess] = useState('');
   const [addressData, setAddressData] = useState(DEFAULT_ADDRESS_DATA);
   const [resolvedAddressData, setResolvedAddressData] = useState(null);
   const [addressFieldErrors, setAddressFieldErrors] = useState({});
   const [addressSubmitting, setAddressSubmitting] = useState(false);
   const [addressSubmitError, setAddressSubmitError] = useState('');
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState(null);
+  const [addingSavedAddress, setAddingSavedAddress] = useState(false);
   const [savingPatient, setSavingPatient] = useState(false);
   const [selectedDateId, setSelectedDateId] = useState('');
   const [selectedTimeSlot, setSelectedTimeSlot] = useState('');
@@ -770,13 +967,25 @@ const PatientSelectionOverlay = ({
   const [customActiveFilterKey, setCustomActiveFilterKey] = useState('all');
   const [customFilterChips, setCustomFilterChips] = useState([OVERLAY_ALL_FILTER]);
   const [customSearchQuery, setCustomSearchQuery] = useState('');
-  const [customExpandedIds, setCustomExpandedIds] = useState(() => new Set(['thyroid-tests', 'liver-function']));
-  const [customSelectedIds, setCustomSelectedIds] = useState(() => new Set(['thyroid-tests', 'liver-function']));
+  const [customGroupCards, setCustomGroupCards] = useState([]);
+  const [defaultCustomGroupIds, setDefaultCustomGroupIds] = useState([]);
+  const [selectedGroupIdsByPatientId, setSelectedGroupIdsByPatientId] = useState({});
+  const [customExpandedIds, setCustomExpandedIds] = useState(() => new Set());
+  const [customSelectedIds, setCustomSelectedIds] = useState(() => new Set());
+  const [customPackageCards, setCustomPackageCards] = useState([]);
+  const [customPersisting, setCustomPersisting] = useState(false);
+  const [customPersistError, setCustomPersistError] = useState('');
+  const [customTestLoadingById, setCustomTestLoadingById] = useState({});
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
+  const [promoCode, setPromoCode] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [promoError, setPromoError] = useState('');
+  const [promoApplying, setPromoApplying] = useState(false);
   const [paymentError, setPaymentError] = useState(null);
   const [bioBookingError, setBioBookingError] = useState('');
   const [confirmedBookingId, setConfirmedBookingId] = useState(null);
   const [paymentOutcome, setPaymentOutcome] = useState('success');
+  const [resultPhase, setResultPhase] = useState(null);
   const [packageCardsFromApi, setPackageCardsFromApi] = useState([]);
   const [packageFilterChips, setPackageFilterChips] = useState([OVERLAY_ALL_FILTER]);
   const [packageDetailsCard, setPackageDetailsCard] = useState(null);
@@ -827,14 +1036,29 @@ const PatientSelectionOverlay = ({
       setServiceAvailabilityByUserId({});
       setPackageDetailsCard(null);
       setFormData(DEFAULT_FORM_DATA);
-      setPhoneSame(false);
-      setEmailSame(false);
+      setAddFieldErrors({});
+      setAddSubmitError('');
+      setAddMemberSuccess('');
       setPaymentError(null);
       setPaymentSubmitting(false);
+      setPromoCode('');
+      setAppliedPromo(null);
+      setPromoError('');
+      setPromoApplying(false);
       setBioBookingError('');
       setConfirmedBookingId(null);
       setPaymentOutcome('success');
+      setResultPhase(null);
       setPackageTargetPatientId(null);
+      setCustomGroupCards([]);
+      setDefaultCustomGroupIds([]);
+      setSelectedGroupIdsByPatientId({});
+      setCustomExpandedIds(new Set());
+      setCustomSelectedIds(new Set());
+      setCustomPackageCards([]);
+      setCustomPersisting(false);
+      setCustomPersistError('');
+      setCustomTestLoadingById({});
       packageManuallyChangedRef.current = false;
       paymentSuccessRef.current = false;
       paymentHandlerInvokedRef.current = false;
@@ -844,6 +1068,11 @@ const PatientSelectionOverlay = ({
       setResolvedAddressData(null);
       setAddressSubmitting(false);
       setAddressSubmitError('');
+      setSavedAddresses([]);
+      setSelectedSavedAddressId(null);
+      setAddingSavedAddress(false);
+      setAddressData(DEFAULT_ADDRESS_DATA);
+      setAddressFieldErrors({});
     }
   }, [open, scheduleDates]);
 
@@ -878,25 +1107,46 @@ const PatientSelectionOverlay = ({
       return;
     }
 
+    const seeded = mergeCustomGroupCards([], initialCustomGroups);
+    const seededIds = seeded.map((item) => item.id);
+    setCustomGroupCards(seeded);
+    setDefaultCustomGroupIds(seededIds);
+    setSelectedGroupIdsByPatientId({
+      [PENDING_ADD_PATIENT_ID]: seededIds,
+    });
+    setCustomSelectedIds(new Set(seededIds));
+    setCustomExpandedIds(new Set());
+    setCustomPackageCards([]);
+    setCustomPersistError('');
+
     let mounted = true;
-    const loadCustomFilterChips = async () => {
+    const loadCustomCatalog = async () => {
       try {
-        const rows = await listDiagnosticPackageFilterChips({ chip_for: 'custom_package' });
+        const [chipRows, groupRows] = await Promise.all([
+          listDiagnosticPackageFilterChips({ chip_for: 'custom_package' }),
+          listDiagnosticTestGroups(),
+        ]);
         if (!mounted) {
           return;
         }
-        const normalized = normalizeFilterChipRows(rows);
-        setCustomFilterChips(normalized.length > 0 ? normalized : [OVERLAY_ALL_FILTER]);
+        const normalizedChips = normalizeFilterChipRows(chipRows);
+        setCustomFilterChips(normalizedChips.length > 0 ? normalizedChips : [OVERLAY_ALL_FILTER]);
+        const catalog = (Array.isArray(groupRows) ? groupRows : [])
+          .map((row, index) => normalizeCustomGroupCard(row, index))
+          .filter((row) => row && row.groupId && row.salePrice > 0);
+        setCustomGroupCards((prev) => mergeCustomGroupCards(catalog, prev));
       } catch {
         if (mounted) {
           setCustomFilterChips([OVERLAY_ALL_FILTER]);
         }
       }
     };
-    loadCustomFilterChips();
+    loadCustomCatalog();
     return () => {
       mounted = false;
     };
+    // Seed from the builder only when the overlay opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, customFlow]);
 
   useEffect(() => {
@@ -913,6 +1163,7 @@ const PatientSelectionOverlay = ({
     if (view === 'payment') {
       setPaymentError(null);
       setPaymentOutcome('success');
+      setResultPhase(null);
     }
   }, [view]);
 
@@ -925,7 +1176,7 @@ const PatientSelectionOverlay = ({
 
     const loadPackagesData = async () => {
       try {
-        if (DATA_API_ENABLED) {
+        if (BACKEND_ENABLED) {
           const packages = await listDiagnosticPackages();
           if (mounted && Array.isArray(packages)) {
             const transformedPackages = packages.map((pkg, idx) => mapDiagnosticPackageToOverlayCard(pkg, idx));
@@ -939,7 +1190,11 @@ const PatientSelectionOverlay = ({
 
     const loadOverlayData = async () => {
       try {
-        const [profileResponse, linkedProfilesResponse] = await Promise.all([getMyProfile(), getMyProfiles()]);
+        const [profileResponse, linkedProfilesResponse, addressesResponse] = await Promise.all([
+          getMyProfile(),
+          getMyProfiles(),
+          BACKEND_ENABLED ? listMyAddresses().catch(() => []) : Promise.resolve([]),
+        ]);
 
         const profile = profileResponse?.data && typeof profileResponse.data === 'object'
           ? profileResponse.data
@@ -949,12 +1204,15 @@ const PatientSelectionOverlay = ({
           : Array.isArray(linkedProfilesResponse)
             ? linkedProfilesResponse
             : [];
+        const addressRows = Array.isArray(addressesResponse) ? addressesResponse : [];
 
         if (!mounted) {
           return;
         }
 
         setProfileData(profile || null);
+        setSavedAddresses(addressRows);
+        setAddingSavedAddress(addressRows.length === 0);
 
         const patientItems = [];
         const uniqueUserIds = new Set();
@@ -976,14 +1234,24 @@ const PatientSelectionOverlay = ({
 
         setPatients(patientItems);
 
-        const defaultAddress = buildAddressFromProfile(profile);
+        const defaultSaved = pickDefaultSavedAddress(addressRows);
+        if (defaultSaved) {
+          setSelectedSavedAddressId(defaultSaved.user_address_id);
+        } else {
+          setSelectedSavedAddressId(null);
+        }
+
         await loadPackagesData();
 
         if (!draftEngagement) {
-          setAddressData((prev) => ({
-            ...prev,
-            ...defaultAddress,
-          }));
+          if (defaultSaved) {
+            setAddressData(savedAddressToBookingForm(defaultSaved));
+          } else {
+            setAddressData((prev) => ({
+              ...prev,
+              ...buildAddressFromProfile(profile),
+            }));
+          }
         }
 
       } catch (error) {
@@ -1004,17 +1272,20 @@ const PatientSelectionOverlay = ({
     if (!open || view !== 'address' || !profileData || draftEngagement) {
       return;
     }
+    if (savedAddresses.length > 0) {
+      return;
+    }
 
     const fromProfile = buildAddressFromProfile(profileData);
     setAddressData((prev) => ({
       ...prev,
-      house: prev.house || fromProfile.house,
-      area: prev.area || fromProfile.area,
+      addressLine1: prev.addressLine1 || fromProfile.addressLine1,
+      addressLine2: prev.addressLine2 || fromProfile.addressLine2,
       landmark: prev.landmark || fromProfile.landmark,
       city: prev.city || fromProfile.city,
       pincode: prev.pincode || fromProfile.pincode || '',
     }));
-  }, [draftEngagement, open, profileData, view]);
+  }, [draftEngagement, open, profileData, savedAddresses.length, view]);
 
   useEffect(() => {
     const { body, documentElement } = document;
@@ -1116,16 +1387,31 @@ const PatientSelectionOverlay = ({
 
   const packageById = useMemo(() => {
     const map = new Map();
-    sourcePackages.forEach((item) => {
+    [...sourcePackages, ...customPackageCards].forEach((item) => {
       map.set(normalizePackageId(item.id), item);
     });
     return map;
-  }, [sourcePackages]);
+  }, [customPackageCards, sourcePackages]);
 
   const getPackageForPatient = useCallback((patientId) => {
     const mappedPackageId = normalizePackageId(selectedPackageByPatientId[patientId]);
     return packageById.get(mappedPackageId) || selectedPackage;
   }, [packageById, selectedPackageByPatientId, selectedPackage]);
+
+  const getCustomGroupsForPatient = useCallback((patientId) => {
+    const mappedIds = Array.isArray(selectedGroupIdsByPatientId[patientId])
+      ? selectedGroupIdsByPatientId[patientId]
+      : defaultCustomGroupIds;
+    const cardMap = new Map(customGroupCards.map((item) => [item.id, item]));
+    return mappedIds.map((id) => cardMap.get(id)).filter(Boolean);
+  }, [customGroupCards, defaultCustomGroupIds, selectedGroupIdsByPatientId]);
+
+  const getCustomPriceForPatient = useCallback((patientId) => {
+    const groups = getCustomGroupsForPatient(patientId);
+    const current = groups.reduce((sum, item) => sum + Number(item.salePrice || 0), 0);
+    const old = groups.reduce((sum, item) => sum + Number(item.oldPrice || item.salePrice || 0), 0);
+    return { current, old };
+  }, [getCustomGroupsForPatient]);
 
   useEffect(() => {
     if (!open) {
@@ -1135,7 +1421,7 @@ const PatientSelectionOverlay = ({
     if (!draftEngagement || draftAppliedRef.current || patients.length === 0) {
       return;
     }
-    if (DATA_API_ENABLED && sourcePackages.length <= 0) {
+    if (BACKEND_ENABLED && sourcePackages.length <= 0) {
       return;
     }
 
@@ -1178,8 +1464,20 @@ const PatientSelectionOverlay = ({
     setSelectedPackageByPatientId(packageSelectionByPatient);
 
     if (engagementHasAddress(draftEngagement)) {
-      setAddressData(parseEngagementAddressToForm(draftEngagement));
+      const draftAddressForm = parseEngagementAddressToForm(draftEngagement);
+      setAddressData(draftAddressForm);
       setResolvedAddressData(buildResolvedAddressFromEngagement(draftEngagement));
+
+      const matchedSaved = savedAddresses.find((row) => {
+        const mapped = savedAddressToBookingForm(row);
+        return mapped.addressLine1 === String(draftAddressForm.addressLine1 || '').trim()
+          && mapped.city === String(draftAddressForm.city || '').trim()
+          && mapped.pincode === String(draftAddressForm.pincode || '').trim();
+      });
+      if (matchedSaved) {
+        setSelectedSavedAddressId(matchedSaved.user_address_id);
+        setAddingSavedAddress(false);
+      }
 
       const selectedUserIds = selectedPatientIds
         .map((patientId) => {
@@ -1213,6 +1511,7 @@ const PatientSelectionOverlay = ({
     initialPackageCard,
     open,
     patients,
+    savedAddresses,
     scheduleDates,
     selectedPackageId,
     sourcePackages,
@@ -1395,24 +1694,16 @@ const PatientSelectionOverlay = ({
   const canContinue = selectedCount > 0;
 
   const customSelectedCards = useMemo(
-    () => CUSTOM_TEST_CARDS.filter((item) => customSelectedIds.has(item.id)),
-    [customSelectedIds],
+    () => customGroupCards.filter((item) => customSelectedIds.has(item.id)),
+    [customGroupCards, customSelectedIds],
   );
 
   const selectedText = useMemo(() => {
     if (selectedCount === 1) {
-      return '1 patient selected';
+      return '1 member selected';
     }
     return `${selectedCount} members selected`;
   }, [selectedCount]);
-
-  const customPackagePrice = useMemo(() => {
-    const current = customSelectedCards.reduce((sum, item) => sum + item.salePrice, 0);
-    const old = customSelectedCards.reduce((sum, item) => sum + item.oldPrice, 0);
-    const off = old > 0 ? Math.round(((old - current) / old) * 100) : 0;
-
-    return { current, old, off };
-  }, [customSelectedCards]);
 
   const selectedPatients = useMemo(() => {
     if (selectedIds.length <= 0) {
@@ -1429,10 +1720,17 @@ const PatientSelectionOverlay = ({
     }
 
     if (customFlow) {
+      const totals = selectedPatients.reduce((acc, patient) => {
+        const price = getCustomPriceForPatient(patient.id);
+        acc.current += price.current;
+        acc.old += price.old;
+        return acc;
+      }, { current: 0, old: 0 });
+      const off = totals.old > 0 ? Math.round(((totals.old - totals.current) / totals.old) * 100) : 0;
       return {
-        current: customPackagePrice.current * selectedCount,
-        old: customPackagePrice.old * selectedCount,
-        off: customPackagePrice.off,
+        current: totals.current,
+        old: totals.old,
+        off,
       };
     }
 
@@ -1451,23 +1749,96 @@ const PatientSelectionOverlay = ({
       old: totals.old,
       off,
     };
-  }, [selectedCount, selectedPatients, customFlow, customPackagePrice, getPackageForPatient]);
+  }, [selectedCount, selectedPatients, customFlow, getCustomPriceForPatient, getPackageForPatient]);
 
   const paymentBreakdown = useMemo(() => {
     const current = pricing?.current ?? 0;
     const old = pricing?.old ?? 0;
     const discount = Math.max(old - current, 0);
+    const promoRupees = appliedPromo?.discountPaise
+      ? appliedPromo.discountPaise / 100
+      : 0;
+    const totalNew = Math.max(current - promoRupees, 0);
 
     return {
       totalMrp: old,
       platformDiscount: discount,
       subtotal: current,
       totalOld: old,
-      totalNew: current,
+      totalNew,
     };
-  }, [pricing]);
+  }, [pricing, appliedPromo]);
 
   const formatPrice = (value) => `₹ ${value.toLocaleString('en-IN')}`;
+
+  const formatBreakdownPrice = (value) => `Rs. ${Number(value || 0).toLocaleString('en-IN')}`;
+
+  const handleApplyPromo = async () => {
+    if (appliedPromo) {
+      setAppliedPromo(null);
+      setPromoCode('');
+      setPromoError('');
+      return;
+    }
+
+    const code = promoCode.trim();
+    if (!code) {
+      setPromoError('Enter a promo code');
+      return;
+    }
+
+    if (!BACKEND_ENABLED) {
+      setPromoError('Promo codes are unavailable right now.');
+      return;
+    }
+
+    const items = selectedPatients.map((patient) => {
+      const pkg = getPackageForPatient(patient.id);
+      const entityId = Number(
+        pkg?.apiData?.diagnostic_package_id
+        ?? pkg?.apiData?.id
+        ?? pkg?.id
+        ?? 0,
+      );
+      return {
+        user_id: getNumericPatientUserId(patient),
+        entity_type: 'diagnostic_package',
+        entity_id: entityId,
+        amount_paise: Math.round(Number(pkg?.currentPrice || 0) * 100),
+      };
+    }).filter((item) => item.user_id > 0 && item.entity_id > 0 && item.amount_paise > 0);
+
+    if (!items.length) {
+      setPromoError('Select a package before applying a promo code.');
+      return;
+    }
+
+    setPromoApplying(true);
+    setPromoError('');
+    try {
+      const result = await validateDiscountCode({
+        code,
+        items,
+        city: addressData?.city,
+      });
+      if (!result?.ok) {
+        setAppliedPromo(null);
+        setPromoError(result?.message || 'This promo code cannot be applied.');
+        return;
+      }
+      const appliedCode = String(result.code || code).trim().toUpperCase();
+      setAppliedPromo({
+        code: appliedCode,
+        discountPaise: Number(result.discount_paise) || 0,
+      });
+      setPromoCode(appliedCode);
+    } catch (err) {
+      setAppliedPromo(null);
+      setPromoError(err?.message || 'Could not apply promo code.');
+    } finally {
+      setPromoApplying(false);
+    }
+  };
 
   const normalizedCustomQuery = customSearchQuery.trim().toLowerCase();
 
@@ -1484,7 +1855,7 @@ const PatientSelectionOverlay = ({
         activeFilterKey.replace(/_/g, ' '),
       ].filter(Boolean);
 
-    return CUSTOM_TEST_CARDS.filter((item) => {
+    return customGroupCards.filter((item) => {
       const inTag = activeFilterKey === 'all'
         ? true
         : item.tags.some((tag) => {
@@ -1503,7 +1874,7 @@ const PatientSelectionOverlay = ({
       const testsText = item.tests.join(' ').toLowerCase();
       return item.title.toLowerCase().includes(normalizedCustomQuery) || testsText.includes(normalizedCustomQuery);
     });
-  }, [customActiveFilterKey, customFilterTabs, normalizedCustomQuery]);
+  }, [customActiveFilterKey, customFilterTabs, customGroupCards, normalizedCustomQuery]);
 
   const customSelectedNames = useMemo(
     () => customSelectedCards.map((item) => item.title.split(' ')[0]).join(', '),
@@ -1589,7 +1960,38 @@ const PatientSelectionOverlay = ({
 
   const handleDetailsContinueToPayment = () => {
     setBioBookingError('');
-    setView('payment');
+    if (!BACKEND_ENABLED) {
+      setView('payment');
+      return;
+    }
+
+    try {
+      buildBookPayPayload({
+        selectedPatients,
+        getNumericPatientUserId,
+        serviceAvailabilityByUserId,
+      });
+      setView('payment');
+    } catch (err) {
+      setBioBookingError(err?.message || 'Complete address and schedule before continuing to payment.');
+    }
+  };
+
+  const confirmHealthiansBookingAfterPayment = async (razorpayResponse) => {
+    const bioResponse = await bookBioAiBatch({
+      razorpay_payment_id: razorpayResponse?.razorpay_payment_id,
+      razorpay_order_id: razorpayResponse?.razorpay_order_id,
+      razorpay_signature: razorpayResponse?.razorpay_signature,
+    });
+    const members = extractBioAiBookingMembers(bioResponse);
+    const failureMessage = getBioAiBookingFailureMessage(members);
+    if (failureMessage) {
+      throw new Error(failureMessage);
+    }
+    return getPrimaryBioAiBookingId(members)
+      || bioResponse?.data?.razorpay_payment_id
+      || razorpayResponse?.razorpay_payment_id
+      || null;
   };
 
   const getPaymentResultTitle = () => {
@@ -1609,20 +2011,131 @@ const PatientSelectionOverlay = ({
     paymentHandlerInvokedRef.current = false;
     setPaymentSubmitting(true);
     try {
-      if (customFlow) {
-        throw new Error('Select a valid diagnostic package before payment.');
+      if (PAYMENT_DEMO_MODE && !BACKEND_ENABLED) {
+        setConfirmedBookingId(`DEMO-${Date.now().toString(36).toUpperCase()}`);
+        setPaymentOutcome('success');
+        setResultPhase('success');
+        paymentSuccessRef.current = true;
+        setView('confirmed');
+        if (typeof onBookingConfirmed === 'function') {
+          onBookingConfirmed();
+        }
+        setPaymentSubmitting(false);
+        return;
       }
 
-      setConfirmedBookingId(`DEMO-${Date.now().toString(36).toUpperCase()}`);
-      setPaymentOutcome('success');
-      paymentSuccessRef.current = true;
-      setView('confirmed');
-      if (typeof onBookingConfirmed === 'function') {
-        onBookingConfirmed();
+      const payPayload = buildBookPayPayload({
+        selectedPatients,
+        getNumericPatientUserId,
+        serviceAvailabilityByUserId,
+        discountCode: appliedPromo?.code,
+      });
+
+      await loadRazorpayScript();
+      const order = await createBookPayOrder(payPayload);
+
+      const key = order.keyId || getDefaultRazorpayKeyId();
+      if (!key) {
+        throw new Error('Set REACT_APP_RAZORPAY_KEY_ID or return key_id from /book/pay.');
       }
+
+      const options = {
+        key,
+        amount: order.amount,
+        currency: order.currency || 'INR',
+        order_id: order.orderId,
+        name: 'Super Shyft',
+        description: selectedPatients.length > 1
+          ? `Diagnostic packages (${selectedPatients.length} members)`
+          : (getPackageForPatient(selectedPatients?.[0]?.id)?.name || 'Diagnostic package booking'),
+        theme: { color: '#296359' },
+        prefill: {
+          name: [formData.firstName, formData.lastName].filter(Boolean).join(' ') || undefined,
+          email: formData.email || undefined,
+          contact: (formData.phone || '').replace(/\D/g, '').slice(-10) || undefined,
+        },
+        handler(response) {
+          paymentHandlerInvokedRef.current = true;
+          setPaymentSubmitting(true);
+          void (async () => {
+            try {
+              paymentSuccessRef.current = true;
+
+              let healthiansBookingId = null;
+              if (BACKEND_ENABLED && !customFlow) {
+                healthiansBookingId = await confirmHealthiansBookingAfterPayment(response);
+              }
+
+              setConfirmedBookingId(
+                healthiansBookingId
+                || response.razorpay_payment_id
+                || order.bookingId
+                || order.bookingIds?.[0]
+                || '—',
+              );
+              setPaymentOutcome('success');
+              setResultPhase('success');
+              setPaymentError(null);
+              setView('confirmed');
+              if (typeof onBookingConfirmed === 'function') {
+                onBookingConfirmed();
+              }
+            } catch (err) {
+              const paymentWasVerified = paymentSuccessRef.current;
+              setConfirmedBookingId(
+                response.razorpay_payment_id
+                || order.bookingIds?.[0]
+                || response.razorpay_order_id
+                || '—',
+              );
+              setPaymentOutcome(paymentWasVerified ? 'booking_failed' : 'payment_failed');
+              setResultPhase(paymentWasVerified ? null : 'failure');
+              setPaymentError(
+                paymentWasVerified
+                  ? (err?.message || 'Payment succeeded but lab booking could not be confirmed. Contact support with your payment ID.')
+                  : (err?.message || 'Payment could not be completed. If you were charged, contact support.'),
+              );
+              setView('confirmed');
+            } finally {
+              setPaymentSubmitting(false);
+            }
+          })();
+        },
+        modal: {
+          ondismiss() {
+            if (paymentHandlerInvokedRef.current || paymentSuccessRef.current) {
+              return;
+            }
+
+            setConfirmedBookingId(order.bookingIds?.[0] || order.orderId || '—');
+            setPaymentOutcome('payment_failed');
+            setResultPhase('failure');
+            setPaymentError('Payment was cancelled or could not be completed.');
+            setView('confirmed');
+            setPaymentSubmitting(false);
+          },
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (response) => {
+        paymentHandlerInvokedRef.current = true;
+        const reason = response?.error?.description
+          || response?.error?.reason
+          || 'Payment could not be completed.';
+        setConfirmedBookingId(order.bookingIds?.[0] || order.orderId || '—');
+        setPaymentOutcome('payment_failed');
+        setResultPhase('failure');
+        setPaymentError(reason);
+        setView('confirmed');
+        setPaymentSubmitting(false);
+      });
+      rzp.open();
     } catch (err) {
-      setPaymentError(err.message || 'Could not complete booking.');
-    } finally {
+      setPaymentError(err.message || 'Could not start payment.');
+      setPaymentOutcome('payment_failed');
+      setResultPhase('failure');
+      setView('confirmed');
       setPaymentSubmitting(false);
     }
   };
@@ -1634,6 +2147,17 @@ const PatientSelectionOverlay = ({
       }
       return [...prev, patientId];
     });
+    if (customFlow) {
+      setSelectedGroupIdsByPatientId((prev) => {
+        if (Array.isArray(prev[patientId]) && prev[patientId].length > 0) {
+          return prev;
+        }
+        return {
+          ...prev,
+          [patientId]: [...defaultCustomGroupIds],
+        };
+      });
+    }
   };
 
   if (!open) {
@@ -1642,8 +2166,65 @@ const PatientSelectionOverlay = ({
 
   const handleClose = () => {
     setPackageTargetPatientId(null);
+    setResultPhase(null);
     setView('select');
     onClose();
+  };
+
+  const fetchCustomGroupTests = async (cardIds) => {
+    const uniqueIds = Array.from(new Set((Array.isArray(cardIds) ? cardIds : []).filter(Boolean)));
+    const cardsToFetch = customGroupCards.filter((card) => (
+      uniqueIds.includes(card.id)
+      && card.groupId
+      && !card.testsLoaded
+      && !customTestLoadingById[card.id]
+    ));
+
+    if (cardsToFetch.length === 0) {
+      return;
+    }
+
+    setCustomTestLoadingById((prev) => {
+      const next = { ...prev };
+      cardsToFetch.forEach((card) => {
+        next[card.id] = true;
+      });
+      return next;
+    });
+
+    const results = await Promise.all(cardsToFetch.map(async (card) => {
+      try {
+        const rows = await listDiagnosticTestGroupTests(card.groupId);
+        const tests = (Array.isArray(rows) ? rows : []).map((test) => (
+          typeof test === 'string' || typeof test === 'number'
+            ? String(test).trim()
+            : String(test?.test_name || test?.parameter_name || test?.name || test?.title || '').trim()
+        )).filter(Boolean);
+        return { id: card.id, tests };
+      } catch {
+        return { id: card.id, tests: [] };
+      }
+    }));
+
+    setCustomGroupCards((prev) => prev.map((card) => {
+      const result = results.find((entry) => entry.id === card.id);
+      if (!result) {
+        return card;
+      }
+      return {
+        ...card,
+        tests: result.tests.length > 0 ? result.tests : card.tests,
+        testsLoaded: true,
+      };
+    }));
+
+    setCustomTestLoadingById((prev) => {
+      const next = { ...prev };
+      cardsToFetch.forEach((card) => {
+        delete next[card.id];
+      });
+      return next;
+    });
   };
 
   const openPackageSelector = (returnView, nameHint, patientId = null) => {
@@ -1652,6 +2233,13 @@ const PatientSelectionOverlay = ({
     setPackageViewReturn(returnView);
     setPackageTargetName(nameHint || 'User');
     setPackageTargetPatientId(patientId);
+    if (customFlow) {
+      const currentIds = Array.isArray(selectedGroupIdsByPatientId[patientId])
+        ? selectedGroupIdsByPatientId[patientId]
+        : defaultCustomGroupIds;
+      setCustomSelectedIds(new Set(currentIds));
+      void fetchCustomGroupTests(currentIds);
+    }
     setView('package');
   };
 
@@ -1669,7 +2257,135 @@ const PatientSelectionOverlay = ({
     setView(packageViewReturn);
   };
 
+  const handleConfirmCustomTests = () => {
+    const nextIds = customGroupCards
+      .filter((item) => customSelectedIds.has(item.id) && item.groupId)
+      .map((item) => item.id);
+
+    if (nextIds.length === 0) {
+      return;
+    }
+
+    const targetId = packageTargetPatientId || PENDING_ADD_PATIENT_ID;
+    setSelectedGroupIdsByPatientId((prev) => ({
+      ...prev,
+      [targetId]: nextIds,
+    }));
+    if (!packageTargetPatientId) {
+      setDefaultCustomGroupIds(nextIds);
+    }
+    setPackageTargetPatientId(null);
+    setView(packageViewReturn);
+  };
+
+  const persistCustomPackagesForSelection = async () => {
+    const uniqueSets = new Map();
+
+    selectedPatients.forEach((patient) => {
+      const groups = getCustomGroupsForPatient(patient.id);
+      const numericIds = groups.map((item) => item.groupId).filter(Boolean);
+      const key = toGroupSetKey(numericIds);
+      if (!key) {
+        throw new Error(`Select tests for ${patient.name || 'this member'} before continuing.`);
+      }
+      if (!uniqueSets.has(key)) {
+        uniqueSets.set(key, {
+          groupIds: numericIds,
+          groups,
+          patientIds: [patient.id],
+          firstPatient: patient,
+        });
+        return;
+      }
+      uniqueSets.get(key).patientIds.push(patient.id);
+    });
+
+    const existingPackages = await listDiagnosticPackages({ type: 'custom_package' });
+    const existingWithGroups = await Promise.all((Array.isArray(existingPackages) ? existingPackages : []).map(async (pkg) => {
+      const packageId = Number(pkg?.diagnostic_package_id || pkg?.id || 0);
+      if (!packageId) {
+        return null;
+      }
+      try {
+        const tests = await getDiagnosticPackageTests(packageId);
+        return {
+          pkg,
+          packageId,
+          key: toGroupSetKey(extractAssignedGroupIds(tests)),
+          assignedIds: extractAssignedGroupIds(tests),
+        };
+      } catch {
+        return {
+          pkg,
+          packageId,
+          key: '',
+          assignedIds: [],
+        };
+      }
+    }));
+
+    const nextCards = [];
+    const nextPatientPackageMap = { ...selectedPackageByPatientId };
+
+    await Promise.all(Array.from(uniqueSets.entries()).map(async ([key, entry]) => {
+      let matched = existingWithGroups.find((item) => item && item.key === key);
+      const current = entry.groups.reduce((sum, item) => sum + Number(item.salePrice || 0), 0);
+      const old = entry.groups.reduce((sum, item) => sum + Number(item.oldPrice || item.salePrice || 0), 0);
+      const shared = entry.patientIds.length > 1;
+      const packageName = `${getPossessiveLabel(shared
+        ? ([profileData?.first_name, profileData?.last_name].filter(Boolean).join(' ') || 'User')
+        : entry.firstPatient?.name)} Custom Package`;
+
+      if (matched) {
+        const missing = entry.groupIds.filter((id) => !matched.assignedIds.includes(id));
+        const extra = matched.assignedIds.filter((id) => !entry.groupIds.includes(id));
+        if (missing.length > 0) {
+          await assignGroupsToPackage(matched.packageId, missing);
+        }
+        await Promise.all(extra.map((groupId) => removeGroupFromPackage(matched.packageId, groupId)));
+      } else {
+        const created = await createDiagnosticPackage({
+          package_name: packageName,
+          custom: true,
+          price: current,
+          original_price: old,
+          diagnostic_provider: 'healthians',
+        });
+        const packageId = Number(created?.diagnostic_package_id || created?.id || 0);
+        if (!packageId) {
+          throw new Error('Could not create a custom package. Please try again.');
+        }
+        await assignGroupsToPackage(packageId, entry.groupIds);
+        matched = {
+          pkg: created,
+          packageId,
+          key,
+          assignedIds: entry.groupIds,
+        };
+      }
+
+      const card = mapDiagnosticPackageToOverlayCard({
+        ...matched.pkg,
+        diagnostic_package_id: matched.packageId,
+        package_name: matched.pkg?.package_name || packageName,
+        price: current,
+        original_price: old,
+      });
+      nextCards.push(card);
+      entry.patientIds.forEach((patientId) => {
+        nextPatientPackageMap[patientId] = normalizePackageId(card.id);
+      });
+    }));
+
+    setCustomPackageCards(nextCards);
+    setSelectedPackageByPatientId(nextPatientPackageMap);
+  };
+
   const handleToggleCustomExpanded = (id) => {
+    const isOpening = !customExpandedIds.has(id);
+    if (isOpening) {
+      void fetchCustomGroupTests([id]);
+    }
     setCustomExpandedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -1694,127 +2410,164 @@ const PatientSelectionOverlay = ({
   };
 
   const renderInputField = (key, label, options = {}) => {
-    const fieldClass = `patient-add__field${activeField === key ? ' is-focused' : ''}${options.half ? ' patient-add__field--half' : ''}`;
+    const errMsg = addFieldErrors[key];
+    const fieldClass = `patient-add__field${activeField === key ? ' is-focused' : ''}${errMsg ? ' is-error' : ''}`;
     const isDropdown = options.dropdown;
     const dropdownOptions = key === 'relation' ? RELATION_OPTIONS : key === 'gender' ? GENDER_OPTIONS : [];
 
+    const handleFieldChange = (rawValue) => {
+      let nextValue = rawValue;
+      if (key === 'phone') {
+        nextValue = String(rawValue || '').replace(/\D/g, '').slice(0, 10);
+      } else if (key === 'age') {
+        nextValue = String(rawValue || '').replace(/\D/g, '').slice(0, 2);
+      }
+      setFormData((prev) => ({ ...prev, [key]: nextValue }));
+      clearAddFieldError(setAddFieldErrors, key);
+      setAddSubmitError('');
+    };
+
     return (
-      <label className={fieldClass} htmlFor={`patient-${key}`}>
-        <span className="patient-add__label-chip">{label}</span>
+      <div className={`patient-add__field-wrap${options.half ? ' patient-add__field-wrap--half' : ''}`}>
+        <label className={fieldClass} htmlFor={`patient-${key}`}>
+          <span className="patient-add__label-chip">{label}</span>
 
-        <div className="patient-add__field-inner">
-          {isDropdown ? (
-            <select
-              id={`patient-${key}`}
-              ref={(node) => {
-                dropdownRefs.current[key] = node;
-              }}
-              value={formData[key]}
-              onFocus={() => setActiveField(key)}
-              onChange={(event) => setFormData((prev) => ({ ...prev, [key]: event.target.value }))}
-              className="patient-add__input patient-add__select"
-            >
-              <option value="" disabled>Select</option>
-              {dropdownOptions.map((item) => (
-                <option key={`${key}-${item}`} value={item}>{item}</option>
-              ))}
-            </select>
-          ) : (
-            <input
-              id={`patient-${key}`}
-              value={formData[key]}
-              onFocus={() => setActiveField(key)}
-              onChange={(event) => setFormData((prev) => ({ ...prev, [key]: event.target.value }))}
-              className="patient-add__input"
-            />
-          )}
+          <div className="patient-add__field-inner">
+            {isDropdown ? (
+              <select
+                id={`patient-${key}`}
+                ref={(node) => {
+                  dropdownRefs.current[key] = node;
+                }}
+                value={formData[key]}
+                onFocus={() => setActiveField(key)}
+                onChange={(event) => handleFieldChange(event.target.value)}
+                className="patient-add__input patient-add__select"
+              >
+                <option value="" disabled>Select</option>
+                {dropdownOptions.map((item) => (
+                  <option key={`${key}-${item}`} value={item}>{item}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id={`patient-${key}`}
+                type={key === 'email' ? 'email' : 'text'}
+                inputMode={key === 'phone' || key === 'age' ? 'numeric' : undefined}
+                maxLength={key === 'phone' ? 10 : key === 'age' ? 2 : undefined}
+                value={formData[key]}
+                onFocus={() => setActiveField(key)}
+                onChange={(event) => handleFieldChange(event.target.value)}
+                className="patient-add__input"
+              />
+            )}
 
-          {isDropdown ? (
-            <button
-              type="button"
-              className="patient-add__dropdown-btn"
-              aria-label={`Open ${label} dropdown`}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                const selectNode = dropdownRefs.current[key];
-                if (!selectNode) {
-                  return;
-                }
-                if (typeof selectNode.showPicker === 'function') {
-                  selectNode.showPicker();
-                  return;
-                }
-                selectNode.focus();
-                selectNode.click();
-              }}
-            >
-              <DownIcon />
-            </button>
-          ) : null}
-        </div>
-      </label>
+            {isDropdown ? (
+              <button
+                type="button"
+                className="patient-add__dropdown-btn"
+                aria-label={`Open ${label} dropdown`}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  const selectNode = dropdownRefs.current[key];
+                  if (!selectNode) {
+                    return;
+                  }
+                  if (typeof selectNode.showPicker === 'function') {
+                    selectNode.showPicker();
+                    return;
+                  }
+                  selectNode.focus();
+                  selectNode.click();
+                }}
+              >
+                <DownIcon />
+              </button>
+            ) : null}
+          </div>
+        </label>
+        {errMsg ? <p className="patient-add__field-error">{errMsg}</p> : null}
+      </div>
     );
   };
 
-  const handleTogglePhoneSame = () => {
-    setPhoneSame((prev) => {
-      const next = !prev;
-      if (next) {
-        const profilePhone = String(profileData?.phone || '').trim();
-        setFormData((current) => ({ ...current, phone: profilePhone }));
-      } else {
-        setFormData((current) => ({ ...current, phone: '' }));
-      }
-      return next;
-    });
-  };
-
-  const handleToggleEmailSame = () => {
-    setEmailSame((prev) => {
-      const next = !prev;
-      if (next) {
-        const profileEmail = String(profileData?.email || '').trim();
-        setFormData((current) => ({ ...current, email: profileEmail }));
-      } else {
-        setFormData((current) => ({ ...current, email: '' }));
-      }
-      return next;
-    });
-  };
-
   const handleAddressContinue = async () => {
-    const nextErrors = validatePackageAddressForm(addressData);
-    setAddressFieldErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      return;
+    const showSavedPicker = savedAddresses.length > 0 && !addingSavedAddress;
+    let nextAddressData = addressData;
+
+    if (showSavedPicker) {
+      const selectedRow = savedAddresses.find(
+        (row) => Number(row.user_address_id) === Number(selectedSavedAddressId),
+      );
+      if (!selectedRow) {
+        setAddressSubmitError('Select an address to continue.');
+        return;
+      }
+      nextAddressData = savedAddressToBookingForm(selectedRow);
+      setAddressData(nextAddressData);
+    } else {
+      const nextErrors = validatePackageAddressForm(addressData);
+      setAddressFieldErrors(nextErrors);
+      if (Object.keys(nextErrors).length > 0) {
+        return;
+      }
+      setAddressFieldErrors({});
     }
-    setAddressFieldErrors({});
+
     setAddressSubmitError('');
-
-    if (addressViewReturn === 'details') {
-      setView('details');
-      return;
-    }
-
-    if (!DATA_API_ENABLED) {
-      setScheduleViewReturn('address');
-      setView('schedule');
-      return;
-    }
-
     setAddressSubmitting(true);
     try {
-      setResolvedAddressData({
-        house: String(addressData?.house || '').trim(),
-        area: String(addressData?.area || '').trim(),
-        landmark: String(addressData?.landmark || '').trim(),
-        city: String(addressData?.city || '').trim(),
-        pincode: String(addressData?.pincode || '').trim(),
-      });
+      const mismatchErrors = await validateCityMatchesPincode(nextAddressData);
+      if (mismatchErrors) {
+        setAddressFieldErrors(mismatchErrors);
+        return;
+      }
+
+      if (!showSavedPicker && BACKEND_ENABLED) {
+        const payload = bookingFormToAddressPayload(nextAddressData);
+        const actorId = Number(profileData?.user_id || profileData?.id || 0);
+        const targetIds = [...new Set(
+          selectedPatients
+            .map((patient) => getNumericPatientUserId(patient))
+            .filter((id) => Number.isInteger(id) && id > 0),
+        )];
+        const idsToSave = targetIds.length > 0 ? targetIds : [actorId];
+        let createdForActor = null;
+
+        for (const userId of idsToSave) {
+          const created = await createAddressForAccount(userId, payload, actorId);
+          if (Number(userId) === actorId && created?.user_address_id) {
+            createdForActor = created;
+          }
+        }
+
+        if (createdForActor?.user_address_id) {
+          setSavedAddresses((prev) => (
+            prev.some((row) => Number(row.user_address_id) === Number(createdForActor.user_address_id))
+              ? prev
+              : [...prev, createdForActor]
+          ));
+          setSelectedSavedAddressId(createdForActor.user_address_id);
+        }
+        setAddingSavedAddress(false);
+      }
+
+      setResolvedAddressData(toResolvedAddressData(nextAddressData));
+
+      if (addressViewReturn === 'details') {
+        setView('details');
+        return;
+      }
+
+      if (!BACKEND_ENABLED) {
+        setScheduleViewReturn('address');
+        setView('schedule');
+        return;
+      }
 
       const availabilityPayload = buildCheckServiceAvailabilityPayload({
         selectedPatients,
-        addressData,
+        addressData: nextAddressData,
         getPackageForPatient,
         getNumericPatientUserId,
       });
@@ -1846,10 +2599,10 @@ const PatientSelectionOverlay = ({
     setScheduleLockError('');
     setAvailableSlotRows([]);
 
-    if (!DATA_API_ENABLED) {
+    if (!BACKEND_ENABLED) {
       const fallbackSlots = SCHEDULE_FALLBACK_TIME_SLOTS.flat().map((displayLabel) => ({
         displayLabel,
-        slot_time: '',
+        slot_time: formatBloodCollectionTimeSlot(displayLabel) || displayLabel,
         end_time: '',
         stm_id: displayLabel,
       }));
@@ -1897,7 +2650,7 @@ const PatientSelectionOverlay = ({
       return;
     }
 
-    if (!DATA_API_ENABLED) {
+    if (!BACKEND_ENABLED) {
       setView('details');
       return;
     }
@@ -1918,7 +2671,15 @@ const PatientSelectionOverlay = ({
         bloodCollectionTimeSlot,
         addressData,
       });
-      await lockSlots(lockPayload);
+      const lockResponse = await lockSlots(lockPayload);
+      const lockMembers = lockResponse?.data?.members || lockResponse?.members || [];
+      const failedLock = lockMembers.find((member) => {
+        const status = String(member?.status || '').toLowerCase();
+        return status && status !== 'success';
+      });
+      if (failedLock) {
+        throw new Error(failedLock.message || 'Could not lock the selected slot. Please try again.');
+      }
       setView('details');
     } catch (err) {
       setScheduleLockError(err?.message || 'Could not lock the selected slot. Please try again.');
@@ -1950,6 +2711,21 @@ const PatientSelectionOverlay = ({
                   return next;
                 });
               }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') {
+                  return;
+                }
+                event.preventDefault();
+                const currentIndex = ADDRESS_FIELD_ORDER.indexOf(key);
+                if (currentIndex < 0 || currentIndex >= ADDRESS_FIELD_ORDER.length - 1) {
+                  return;
+                }
+                const nextKey = ADDRESS_FIELD_ORDER[currentIndex + 1];
+                const nextInput = document.getElementById(`address-${nextKey}`);
+                if (nextInput) {
+                  nextInput.focus();
+                }
+              }}
               className="patient-address__input"
               inputMode={key === 'pincode' ? 'numeric' : undefined}
               maxLength={key === 'pincode' ? 6 : undefined}
@@ -1962,40 +2738,41 @@ const PatientSelectionOverlay = ({
   };
 
   const handleSavePatient = async () => {
+    const validation = validateAddMemberForm(formData);
+    setAddFieldErrors(validation);
+    setAddSubmitError('');
+    if (Object.keys(validation).length > 0) {
+      return;
+    }
+
+    const firstName = formData.firstName.trim();
+    const lastName = formData.lastName.trim();
+    const relation = formData.relation.trim();
+    const gender = formData.gender.trim();
+    const city = formData.city.trim();
+
     try {
-      const firstName = formData.firstName.trim();
-      if (!firstName) {
-        throw new Error('First name is required.');
-      }
-
-      const lastName = formData.lastName.trim();
-      if (!lastName) {
-        throw new Error('Last name is required.');
-      }
-
-      const age = Number.parseInt(formData.age, 10);
-      if (Number.isNaN(age) || age < 1 || age > 120) {
-        throw new Error('Age must be between 1 and 120.');
-      }
-
       setSavingPatient(true);
 
-      await createMySubProfile({
+      const createResponse = await createMySubProfile({
         firstName,
         lastName,
         age: formData.age,
         phone: formData.phone || '',
         email: formData.email || '',
-        city: addressData.city || '',
+        city,
         organization: '',
-        gender: formData.gender || 'Female',
-        relation: formData.relation || 'Sibling',
-      }, {
-        omitPhone: phoneSame,
-        omitEmail: emailSame,
+        gender,
+        relation,
       });
+      invalidateMyProfilesCache();
 
-      const refreshedProfilesResponse = await getMyProfiles();
+      const createdRow = createResponse?.data && typeof createResponse.data === 'object'
+        ? createResponse.data
+        : createResponse;
+      const createdUserId = Number(createdRow?.user_id || 0);
+
+      const refreshedProfilesResponse = await getMyProfiles({ forceRefresh: true });
       const refreshedProfiles = Array.isArray(refreshedProfilesResponse?.data)
         ? refreshedProfilesResponse.data
         : Array.isArray(refreshedProfilesResponse)
@@ -2022,10 +2799,17 @@ const PatientSelectionOverlay = ({
 
       setPatients(refreshedPatients);
 
-      const createdPatient = [...refreshedPatients].reverse().find((item) => {
-        const name = item.name.toLowerCase();
-        return name.startsWith(firstName.toLowerCase()) && name.includes(lastName.toLowerCase());
-      });
+      const createdPatient = createdUserId > 0
+        ? refreshedPatients.find((item) => Number(item.userId) === createdUserId)
+        : null;
+
+      const pendingPackageId = normalizePackageId(
+        selectedPackageByPatientId[PENDING_ADD_PATIENT_ID],
+      ) || selectedPackageId;
+      const pendingGroupIds = Array.isArray(selectedGroupIdsByPatientId[PENDING_ADD_PATIENT_ID])
+        && selectedGroupIdsByPatientId[PENDING_ADD_PATIENT_ID].length > 0
+        ? selectedGroupIdsByPatientId[PENDING_ADD_PATIENT_ID]
+        : defaultCustomGroupIds;
 
       if (createdPatient) {
         setSelectedIds((prev) => {
@@ -2034,18 +2818,53 @@ const PatientSelectionOverlay = ({
           }
           return [...prev, createdPatient.id];
         });
+        setSelectedPackageByPatientId((prev) => {
+          const next = { ...prev };
+          delete next[PENDING_ADD_PATIENT_ID];
+          next[createdPatient.id] = pendingPackageId;
+          return next;
+        });
+        if (customFlow) {
+          setSelectedGroupIdsByPatientId((prev) => {
+            const next = { ...prev };
+            delete next[PENDING_ADD_PATIENT_ID];
+            next[createdPatient.id] = pendingGroupIds;
+            return next;
+          });
+        }
+      } else {
+        setSelectedPackageByPatientId((prev) => {
+          const next = { ...prev };
+          delete next[PENDING_ADD_PATIENT_ID];
+          return next;
+        });
+        if (customFlow) {
+          setSelectedGroupIdsByPatientId((prev) => {
+            const next = { ...prev };
+            delete next[PENDING_ADD_PATIENT_ID];
+            return next;
+          });
+        }
       }
 
+      setFormData(DEFAULT_FORM_DATA);
+      setAddFieldErrors({});
+      setAddSubmitError('');
+      setAddMemberSuccess(
+        createdPatient
+          ? `${createdPatient.name} added and selected.`
+          : 'Member added successfully.',
+      );
       setView('select');
     } catch (error) {
-      window.alert(error?.message || 'Failed to add account. Please try again.');
+      setAddSubmitError(error?.message || 'Failed to add account. Please try again.');
     } finally {
       setSavingPatient(false);
     }
   };
 
   return (
-    <div className="patient-select-overlay" role="dialog" aria-modal="true" aria-label="Select Patients">
+    <div className="patient-select-overlay" role="dialog" aria-modal="true" aria-label="Select members">
       <button type="button" className="patient-select-overlay__close" aria-label="Close" onClick={handleClose}>
         <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
           <rect width="32" height="32" rx="16" fill="#063533"/>
@@ -2053,14 +2872,21 @@ const PatientSelectionOverlay = ({
         </svg>
       </button>
 
-      <div className={`patient-select-overlay__sheet${view === 'add' ? ' is-add' : ''}${view === 'package' ? ' is-package' : ''}${view === 'package-details' ? ' is-package-details' : ''}${view === 'address' ? ' is-address' : ''}${view === 'schedule' ? ' is-schedule' : ''}${view === 'details' ? ' is-details' : ''}${view === 'payment' ? ' is-payment' : ''}${view === 'confirmed' ? ' is-confirmed' : ''}${view === 'package' && customFlow ? ' is-custom-package' : ''}`}>
+      <div className={`patient-select-overlay__sheet${view === 'add' ? ' is-add' : ''}${view === 'package' ? ' is-package' : ''}${view === 'package-details' ? ' is-package-details' : ''}${view === 'address' ? ' is-address' : ''}${view === 'schedule' ? ' is-schedule' : ''}${view === 'details' ? ' is-details' : ''}${view === 'payment' ? ' is-payment' : ''}${view === 'confirmed' ? ' is-confirmed' : ''}${view === 'confirmed' && (resultPhase === 'failure' || (customFlow && resultPhase === 'success')) ? ' is-result-screen' : ''}${view === 'package' && customFlow ? ' is-custom-package' : ''}`}>
         {view === 'select' ? (
           <>
             <h3 className="patient-select-overlay__title">Select members</h3>
 
+            {addMemberSuccess ? (
+              <p className="patient-select-overlay__success" role="status">
+                {addMemberSuccess}
+              </p>
+            ) : null}
+
             <div className="patient-select-overlay__list">
               {patients.map((patient) => {
                 const selected = selectedIds.includes(patient.id);
+                const customGroups = customFlow ? getCustomGroupsForPatient(patient.id) : [];
                 return (
                   <div key={patient.id}>
                     <div className="patient-select-overlay__row">
@@ -2091,8 +2917,23 @@ const PatientSelectionOverlay = ({
                     {selected ? (
                       <div className="patient-select-overlay__selected-package">
                         <div className="patient-select-overlay__selected-package-left">
-                          <SelectedRowPackageIcon />
-                          <span>{customFlow ? customPackageDisplayName : getPackageForPatient(patient.id).name}</span>
+                          {customFlow ? null : <SelectedRowPackageIcon />}
+                          {customFlow ? (
+                            customGroups.length > 0 ? (
+                              <span className="patient-select-overlay__selected-tests">
+                                {customGroups.map((group, index) => (
+                                  <span key={group.id} className="patient-select-overlay__selected-test">
+                                    {index > 0 ? '• ' : ''}
+                                    {group.title}
+                                  </span>
+                                ))}
+                              </span>
+                            ) : (
+                              <span>Add tests</span>
+                            )
+                          ) : (
+                            <span>{getPackageForPatient(patient.id).name}</span>
+                          )}
                         </div>
                         <button
                           type="button"
@@ -2110,7 +2951,35 @@ const PatientSelectionOverlay = ({
               })}
             </div>
 
-            <button type="button" className="patient-select-overlay__add-btn" onClick={() => setView('add')}>+ Add new member</button>
+            <button
+              type="button"
+              className="patient-select-overlay__add-btn"
+              onClick={() => {
+                setFormData(DEFAULT_FORM_DATA);
+                setAddFieldErrors({});
+                setAddSubmitError('');
+                setAddMemberSuccess('');
+                setSelectedPackageByPatientId((prev) => ({
+                  ...prev,
+                  [PENDING_ADD_PATIENT_ID]: normalizePackageId(selectedPackageId),
+                }));
+                if (customFlow) {
+                  setSelectedGroupIdsByPatientId((prev) => ({
+                    ...prev,
+                    [PENDING_ADD_PATIENT_ID]: Array.isArray(prev[PENDING_ADD_PATIENT_ID]) && prev[PENDING_ADD_PATIENT_ID].length > 0
+                      ? prev[PENDING_ADD_PATIENT_ID]
+                      : [...defaultCustomGroupIds],
+                  }));
+                }
+                setView('add');
+              }}
+            >
+              + Add new member
+            </button>
+
+            {customPersistError ? (
+              <p className="patient-select-overlay__persist-error" role="alert">{customPersistError}</p>
+            ) : null}
 
             <div className="patient-select-overlay__footer">
               <div className="patient-select-overlay__footer-left">
@@ -2126,27 +2995,49 @@ const PatientSelectionOverlay = ({
               <button
                 type="button"
                 className={`patient-select-overlay__continue${canContinue ? ' is-active' : ''}`}
-                disabled={!canContinue}
-                onClick={() => {
-                  if (canContinue) {
-                    if (selectViewReturn === 'details') {
-                      setSelectViewReturn(null);
-                      setView('details');
+                disabled={!canContinue || customPersisting}
+                onClick={async () => {
+                  if (!canContinue || customPersisting) {
+                    return;
+                  }
+                  if (customFlow && BACKEND_ENABLED) {
+                    setCustomPersistError('');
+                    setCustomPersisting(true);
+                    try {
+                      await persistCustomPackagesForSelection();
+                    } catch (error) {
+                      setCustomPersistError(error?.message || 'Could not save custom tests. Please try again.');
+                      setCustomPersisting(false);
                       return;
                     }
-                    setAddressViewReturn('select');
-                    setView('address');
+                    setCustomPersisting(false);
                   }
+                  if (selectViewReturn === 'details') {
+                    setSelectViewReturn(null);
+                    setView('details');
+                    return;
+                  }
+                  setAddressViewReturn('select');
+                  setView('address');
                 }}
               >
-                Continue
+                {customPersisting ? 'Please wait…' : 'Continue'}
               </button>
             </div>
           </>
         ) : view === 'add' ? (
           <>
             <div className="patient-add__header-row">
-              <button type="button" className="patient-add__back" aria-label="Back to select patients" onClick={() => setView('select')}>
+              <button
+                type="button"
+                className="patient-add__back"
+                aria-label="Back to select members"
+                onClick={() => {
+                  setAddFieldErrors({});
+                  setAddSubmitError('');
+                  setView('select');
+                }}
+              >
                 <BackIcon />
               </button>
               <h3 className="patient-select-overlay__title">Add a new member</h3>
@@ -2165,39 +3056,59 @@ const PatientSelectionOverlay = ({
                 {renderInputField('gender', 'Gender', { half: true, dropdown: true })}
               </div>
 
-              <div className="patient-add__same-row">
-                <span>Use same</span>
-                <button type="button" className="patient-add__same-checkbox" onClick={handleTogglePhoneSame}>
-                  {phoneSame ? <UseSameCheckboxIcon /> : <span className="patient-add__same-checkbox-empty" />}
-                </button>
-              </div>
               {renderInputField('phone', 'Phone')}
-
-              <div className="patient-add__same-row">
-                <span>Use same</span>
-                <button type="button" className="patient-add__same-checkbox" onClick={handleToggleEmailSame}>
-                  {emailSame ? <UseSameCheckboxIcon /> : <span className="patient-add__same-checkbox-empty" />}
-                </button>
-              </div>
               {renderInputField('email', 'Email')}
+              {renderInputField('city', 'City')}
 
-              <div className="patient-add__package-row">
-                <div className="patient-add__package-left">
-                  <PackagePulseIcon />
-                  <div>
-                    <p className="patient-add__package-title">{customFlow ? customPackageDisplayName : selectedPackage.name}</p>
-                    <p className="patient-add__package-subtitle">Current Package</p>
+              {customFlow ? (
+                <div className="patient-add__tests-block">
+                  <p className="patient-add__tests-label">Tests selected</p>
+                  <div className="patient-add__tests-chips">
+                    {getCustomGroupsForPatient(PENDING_ADD_PATIENT_ID).map((group) => (
+                      <span className="patient-add__tests-chip" key={group.id}>{group.title.split(' ')[0]}</span>
+                    ))}
+                    <button
+                      type="button"
+                      className="patient-add__tests-add"
+                      onClick={() => openPackageSelector(
+                        'add',
+                        formData.firstName || 'User',
+                        PENDING_ADD_PATIENT_ID,
+                      )}
+                    >
+                      + Add
+                    </button>
                   </div>
                 </div>
+              ) : (
+                <div className="patient-add__package-row">
+                  <div className="patient-add__package-left">
+                    <PackagePulseIcon />
+                    <div>
+                      <p className="patient-add__package-title">
+                        {getPackageForPatient(PENDING_ADD_PATIENT_ID).name}
+                      </p>
+                      <p className="patient-add__package-subtitle">Current Package</p>
+                    </div>
+                  </div>
 
-                <button
-                  type="button"
-                  className={`patient-add__change-btn${customFlow ? ' is-custom' : ''}`}
-                  onClick={() => openPackageSelector('add', formData.firstName || 'User')}
-                >
-                  {customFlow ? 'Add tests' : 'Change'}
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    className="patient-add__change-btn"
+                    onClick={() => openPackageSelector(
+                      'add',
+                      formData.firstName || 'User',
+                      PENDING_ADD_PATIENT_ID,
+                    )}
+                  >
+                    Change
+                  </button>
+                </div>
+              )}
+
+              {addSubmitError ? (
+                <p className="patient-add__submit-error" role="alert">{addSubmitError}</p>
+              ) : null}
 
               <button type="button" className="patient-add__save-btn" onClick={handleSavePatient} disabled={savingPatient}>
                 {savingPatient ? 'Saving...' : 'Save'}
@@ -2294,10 +3205,16 @@ const PatientSelectionOverlay = ({
                           <>
                             <div className="patient-custom-tests__divider" />
                             <div className="patient-custom-tests__tests-grid">
+                              {customTestLoadingById[item.id] ? (
+                                <span className="patient-custom-tests__test-item">Loading tests...</span>
+                              ) : null}
+                              {!customTestLoadingById[item.id] && item.tests.length === 0 ? (
+                                <span className="patient-custom-tests__test-item">No tests available</span>
+                              ) : null}
                               {item.tests.map((test) => (
                                 <span key={`${item.id}-${test}`} className="patient-custom-tests__test-item">
                                   <span className="patient-custom-tests__dot" aria-hidden="true" />
-                                  {test}
+                                  <span className="patient-custom-tests__test-label">{test}</span>
                                 </span>
                               ))}
                             </div>
@@ -2313,8 +3230,13 @@ const PatientSelectionOverlay = ({
                     <span>SELECTED TESTS</span>
                     <p>{customSelectedNames || 'None'}</p>
                   </div>
-                  <button type="button" className="patient-package__confirm-btn patient-package__confirm-btn--compact" onClick={() => setView(packageViewReturn)}>
-                    Add All
+                  <button
+                    type="button"
+                    className="patient-package__confirm-btn patient-package__confirm-btn--compact"
+                    onClick={handleConfirmCustomTests}
+                    disabled={customSelectedCards.length === 0}
+                  >
+                    Add
                   </button>
                 </div>
               </div>
@@ -2410,23 +3332,90 @@ const PatientSelectionOverlay = ({
               <button
                 type="button"
                 className="patient-add__back"
-                aria-label={addressViewReturn === 'details' ? 'Back to booking summary' : 'Back to select members'}
-                onClick={() => setView(addressViewReturn)}
+                aria-label={
+                  addingSavedAddress && savedAddresses.length > 0
+                    ? 'Back to saved addresses'
+                    : addressViewReturn === 'details'
+                      ? 'Back to booking summary'
+                      : 'Back to select members'
+                }
+                onClick={() => {
+                  if (addingSavedAddress && savedAddresses.length > 0) {
+                    setAddingSavedAddress(false);
+                    setAddressFieldErrors({});
+                    setAddressSubmitError('');
+                    const selectedRow = savedAddresses.find(
+                      (row) => Number(row.user_address_id) === Number(selectedSavedAddressId),
+                    ) || pickDefaultSavedAddress(savedAddresses);
+                    if (selectedRow) {
+                      setAddressData(savedAddressToBookingForm(selectedRow));
+                    }
+                    return;
+                  }
+                  setView(addressViewReturn);
+                }}
               >
                 <BackIcon />
               </button>
-              <h3 className="patient-select-overlay__title">Add Address</h3>
+              <h3 className="patient-select-overlay__title">
+                {savedAddresses.length > 0 && !addingSavedAddress ? 'Select Address' : 'Add Address'}
+              </h3>
             </div>
 
             <div className="patient-address__body">
-              {renderAddressField('house', 'House/ Flat No.')}
-              {renderAddressField('area', 'Building/ Area')}
-              {renderAddressField('landmark', 'Landmark (optional)')}
+              {savedAddresses.length > 0 && !addingSavedAddress ? (
+                <>
+                  <div className="patient-address__picker" role="listbox" aria-label="Saved addresses">
+                    {savedAddresses.map((row) => {
+                      const isSelected = Number(row.user_address_id) === Number(selectedSavedAddressId);
+                      return (
+                        <button
+                          key={row.user_address_id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          className={`patient-address__option${isSelected ? ' is-selected' : ''}`}
+                          onClick={() => {
+                            setSelectedSavedAddressId(row.user_address_id);
+                            setAddressData(savedAddressToBookingForm(row));
+                            setAddressSubmitError('');
+                          }}
+                        >
+                          {row.is_default ? <span className="patient-address__option-badge">Default</span> : null}
+                          <p className="patient-address__option-text">{formatProfileAddressDisplay(row)}</p>
+                          {row.pincode ? <p className="patient-address__option-meta">{row.pincode}</p> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {savedAddresses.length < MAX_USER_ADDRESSES ? (
+                    <button
+                      type="button"
+                      className="patient-address__add-btn"
+                      onClick={() => {
+                        setAddingSavedAddress(true);
+                        setAddressData(DEFAULT_ADDRESS_DATA);
+                        setAddressFieldErrors({});
+                        setAddressSubmitError('');
+                        setActiveAddressField('addressLine1');
+                      }}
+                    >
+                      Add Address
+                    </button>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  {renderAddressField('addressLine1', 'Address Line 1')}
+                  {renderAddressField('addressLine2', 'Address Line 2')}
+                  {renderAddressField('landmark', 'Landmark')}
 
-              <div className="patient-address__split-row">
-                {renderAddressField('city', 'City', { half: true })}
-                {renderAddressField('pincode', 'Pincode', { half: true })}
-              </div>
+                  <div className="patient-address__split-row">
+                    {renderAddressField('city', 'City', { half: true })}
+                    {renderAddressField('pincode', 'Pincode', { half: true })}
+                  </div>
+                </>
+              )}
 
               {addressSubmitError ? (
                 <p className="patient-address__field-error patient-address__submit-error" role="alert">
@@ -2438,7 +3427,7 @@ const PatientSelectionOverlay = ({
                 type="button"
                 className="patient-address__continue-btn"
                 onClick={handleAddressContinue}
-                disabled={addressSubmitting}
+                disabled={addressSubmitting || (savedAddresses.length > 0 && !addingSavedAddress && !selectedSavedAddressId)}
               >
                 {addressSubmitting ? 'Please wait…' : 'Continue'}
               </button>
@@ -2581,12 +3570,16 @@ const PatientSelectionOverlay = ({
                     <div className="patient-confirm__patient-price-row">
                       <div className="patient-confirm__patient-package">
                         <SelectedRowPackageIcon />
-                        <span>{customFlow ? customPackageDisplayName : getPackageForPatient(patient.id).name}</span>
+                        <span>
+                          {customFlow
+                            ? (formatCustomGroupNames(getCustomGroupsForPatient(patient.id)) || customPackageDisplayName)
+                            : getPackageForPatient(patient.id).name}
+                        </span>
                       </div>
 
                       <div className="patient-confirm__price-group">
-                        <span className="patient-confirm__price-old">{formatPrice(customFlow ? customPackagePrice.old : getPackageForPatient(patient.id).oldPrice)}/-</span>
-                        <span className="patient-confirm__price-now">{formatPrice(customFlow ? customPackagePrice.current : getPackageForPatient(patient.id).currentPrice)}/-</span>
+                        <span className="patient-confirm__price-old">{formatPrice(customFlow ? getCustomPriceForPatient(patient.id).old : getPackageForPatient(patient.id).oldPrice)}/-</span>
+                        <span className="patient-confirm__price-now">{formatPrice(customFlow ? getCustomPriceForPatient(patient.id).current : getPackageForPatient(patient.id).currentPrice)}/-</span>
                       </div>
                     </div>
                   </div>
@@ -2613,7 +3606,7 @@ const PatientSelectionOverlay = ({
                   <span className="patient-confirm__info-icon"><DetailLocationIcon /></span>
                   <div className="patient-confirm__info-text-wrap">
                     <p className="patient-confirm__info-label">Address</p>
-                    <p className="patient-confirm__info-value">{`${addressData.house}, ${addressData.area}, ${addressData.landmark}`}</p>
+                    <p className="patient-confirm__info-value">{formatBookingAddressDisplay(addressData)}</p>
                   </div>
                 </div>
 
@@ -2686,27 +3679,63 @@ const PatientSelectionOverlay = ({
               <div className="patient-payment__box">
                 <div className="patient-payment__row">
                   <span className="patient-payment__label">Total MRP</span>
-                  <span className="patient-payment__value">{formatPrice(paymentBreakdown.totalMrp)}</span>
+                  <span className="patient-payment__value">{formatBreakdownPrice(paymentBreakdown.totalMrp)}</span>
                 </div>
 
                 <div className="patient-payment__row">
                   <span className="patient-payment__label">Platform Discount</span>
-                  <span className="patient-payment__value patient-payment__value--discount">- {formatPrice(paymentBreakdown.platformDiscount)}</span>
+                  <span className="patient-payment__value patient-payment__value--discount">- {formatBreakdownPrice(paymentBreakdown.platformDiscount)}</span>
                 </div>
 
                 <div className="patient-payment__divider" />
 
                 <div className="patient-payment__row">
-                  <span className="patient-payment__label">Subtotal</span>
-                  <span className="patient-payment__value patient-payment__value--subtotal">{formatPrice(paymentBreakdown.subtotal)}</span>
+                  <span className="patient-payment__label patient-payment__label--subtotal">Subtotal</span>
+                  <span className="patient-payment__value patient-payment__value--subtotal">{formatBreakdownPrice(paymentBreakdown.subtotal)}</span>
                 </div>
+              </div>
+
+              <div className="patient-payment__promo">
+                <p className="patient-payment__promo-label">Promo Code</p>
+                <div className="patient-payment__promo-box">
+                  <input
+                    className="patient-payment__promo-input"
+                    type="text"
+                    value={promoCode}
+                    placeholder="Enter promo code here"
+                    aria-label="Promo code"
+                    autoCapitalize="characters"
+                    disabled={promoApplying || Boolean(appliedPromo)}
+                    onChange={(event) => {
+                      setPromoCode(event.target.value);
+                      setPromoError('');
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        handleApplyPromo();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="patient-payment__promo-apply"
+                    onClick={handleApplyPromo}
+                    disabled={promoApplying}
+                  >
+                    {promoApplying ? 'APPLY' : appliedPromo ? 'REMOVE' : 'APPLY'}
+                  </button>
+                </div>
+                {promoError ? (
+                  <p className="patient-payment__promo-error" role="alert">{promoError}</p>
+                ) : null}
               </div>
 
               <div className="patient-payment__total-row">
                 <span className="patient-payment__total-label">Total Amount</span>
                 <div className="patient-payment__total-right">
-                  <span className="patient-payment__total-old">{formatPrice(paymentBreakdown.totalOld)}/-</span>
-                  <span className="patient-payment__total-new">{formatPrice(paymentBreakdown.totalNew)}</span>
+                  <span className="patient-payment__total-old">{formatBreakdownPrice(paymentBreakdown.totalOld)}/-</span>
+                  <span className="patient-payment__total-new">{formatBreakdownPrice(paymentBreakdown.totalNew)}</span>
                 </div>
               </div>
 
@@ -2716,20 +3745,84 @@ const PatientSelectionOverlay = ({
                 </p>
               ) : null}
 
-              <p className="patient-payment__hint">
-                You will complete payment on Razorpay. Your lab appointment is confirmed after payment verification and booking with our partner.
-              </p>
-
               <button
                 type="button"
                 className="patient-payment__continue"
                 onClick={handlePayWithRazorpay}
-                disabled={paymentSubmitting}
+                disabled={paymentSubmitting || promoApplying}
               >
-                {paymentSubmitting ? 'Please wait…' : 'Pay securely'}
+                {paymentSubmitting ? 'Please wait…' : 'Continue'}
               </button>
             </div>
           </>
+        ) : resultPhase === 'failure' || (customFlow && resultPhase === 'success') ? (
+          <div
+            key={resultPhase}
+            className={`patient-result${resultPhase === 'failure' ? ' is-failed' : ''}`}
+          >
+            <div className="patient-result__glow" aria-hidden="true" />
+            <div className="patient-result__halo" aria-hidden="true">
+              <span className="patient-result__ring patient-result__ring--lg" />
+              <span className="patient-result__ring patient-result__ring--md" />
+              <span className="patient-result__ring patient-result__ring--sm" />
+              <div className="patient-result__orb">
+                {resultPhase === 'failure' ? (
+                  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                    <path d="M8 8L24 24M24 8L8 24" stroke="white" strokeWidth="3" strokeLinecap="round" />
+                  </svg>
+                ) : (
+                  <svg width="36" height="28" viewBox="0 0 36 28" fill="none" aria-hidden="true">
+                    <path d="M33 3L13 23L3 13" stroke="#163E06" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </div>
+            </div>
+
+            <h3 className="patient-result__title">
+              {resultPhase === 'failure' ? 'Payment Failed' : 'Payment Successful!'}
+            </h3>
+            <p className="patient-result__copy">
+              {resultPhase === 'failure'
+                ? "Oops! Your payment couldn't go through."
+                : 'Your transaction has been processed securely.'}
+            </p>
+
+            {resultPhase === 'success' ? (
+              <div className="patient-result__card">
+                <div className="patient-result__card-head">
+                  <span>Transaction Details</span>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M8 2.5V11" stroke="#9A9A9A" strokeWidth="1.33" strokeLinecap="round" />
+                    <path d="M5 8.5L8 11.5L11 8.5" stroke="#9A9A9A" strokeWidth="1.33" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M3 13.5H13" stroke="#9A9A9A" strokeWidth="1.33" strokeLinecap="round" />
+                  </svg>
+                </div>
+                <div className="patient-result__card-row">
+                  <span>Transaction ID</span>
+                  <strong>{confirmedBookingId || '—'}</strong>
+                </div>
+                <div className="patient-result__card-row">
+                  <span>Amount</span>
+                  <strong>{`₹${Math.round(Number(paymentBreakdown.totalNew || 0)).toLocaleString('en-IN')}/-`}</strong>
+                </div>
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              className="patient-result__cta"
+              onClick={() => {
+                if (resultPhase === 'failure') {
+                  setResultPhase(null);
+                  setView('payment');
+                  return;
+                }
+                setResultPhase(null);
+              }}
+            >
+              {resultPhase === 'failure' ? 'Retry Payment' : 'Continue'}
+            </button>
+          </div>
         ) : (
           <>
             <div className="patient-final">
@@ -2747,6 +3840,7 @@ const PatientSelectionOverlay = ({
                 </p>
               ) : null}
 
+              <>
               <div className="patient-final__booking-id">
                 <span>{paymentOutcome === 'success' ? 'Booking ID' : 'Reference ID'}</span>
                 <i>|</i>
@@ -2770,7 +3864,11 @@ const PatientSelectionOverlay = ({
 
                       <div className="patient-final__patient-package">
                         <span>Package</span>
-                        <p>{customFlow ? customPackageDisplayName : getPackageForPatient(patient.id).name}</p>
+                        <p>
+                          {customFlow
+                            ? (formatCustomGroupNames(getCustomGroupsForPatient(patient.id)) || customPackageDisplayName)
+                            : getPackageForPatient(patient.id).name}
+                        </p>
                       </div>
                     </div>
 
@@ -2785,7 +3883,7 @@ const PatientSelectionOverlay = ({
                   <span className="patient-confirm__info-icon"><DetailLocationIcon /></span>
                   <div className="patient-confirm__info-text-wrap">
                     <p className="patient-confirm__info-label">Address</p>
-                    <p className="patient-confirm__info-value">{`${addressData.house}, ${addressData.area}, ${addressData.landmark}`}</p>
+                    <p className="patient-confirm__info-value">{formatBookingAddressDisplay(addressData)}</p>
                   </div>
                 </div>
 
@@ -2820,6 +3918,8 @@ const PatientSelectionOverlay = ({
                   </div>
                 </div>
               </div>
+              </>
+              )}
             </div>
           </>
         )}

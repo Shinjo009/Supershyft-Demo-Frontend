@@ -1,6 +1,6 @@
 import React from 'react';
-import genZFemaleCardBg from '../../images/PackagesPage/gen-z-female-card-bg.webp';
-import genZMaleCardBg from '../../images/PackagesPage/gen-z-male-card-bg.webp';
+import genZFemaleCardBg from '../../images/PackagesPage/gen-z-female-card-bg.png';
+import genZMaleCardBg from '../../images/PackagesPage/gen-z-male-card-bg.png';
 import PackageFaceCard, {
   getPackageTitle,
   getPopularGenderBadges,

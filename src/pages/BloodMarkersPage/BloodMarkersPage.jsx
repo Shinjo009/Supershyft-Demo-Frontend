@@ -1,14 +1,30 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import './BloodMarkersPage.css';
-import { formatApiContentDisplay } from '../../utils/formatApiContentDisplay';
 import { authorizedRequest } from '../../services/apiClient';
-import { fetchLatestAssessmentReport } from '../../services/reportService';
+import { formatApiContentDisplay } from '../../utils/formatApiContentDisplay';
+import {
+  fetchLatestAssessmentReport,
+  fetchBloodParameterTrends,
+  fetchBloodParameterTrendsGrouped,
+} from '../../services/reportService';
 import { buildBloodParametersGroupsForAssessment } from '../../utils/assessmentBloodMarkerSupplements';
 import TrendsChart from '../../components/TrendsChart';
-import { toBloodParameterKey } from '../../utils/trendsChartUtils';
+import {
+  buildBloodMarkerHistoryTimeline,
+  flattenBloodParameterTrendPoints,
+  formatBloodMarkerHistoryDate,
+  getTrendPointsForMarker,
+  humanizeBloodParameterName,
+  listBloodParameterLookupKeys,
+  mergeBloodMarkerHistorySources,
+  normalizeBloodParameterTrendsByKey,
+  normalizeGroupedBloodParameterTrends,
+  toBloodParameterKey,
+} from '../../utils/trendsChartUtils';
 import {
   extractBloodParameterGroupsArray,
+  extractBloodParameterHistoryPoints,
   getBloodParameterTestsFromGroup,
   normalizeBloodParameterTestRow,
   normalizeBloodParametersReportPayload,
@@ -26,13 +42,22 @@ import diabetesIcon from '../../images/Diabetes.svg';
 import inflammationIcon from '../../images/Inflammation.svg';
 import sleepIcon from '../../images/Sleep.svg';
 import hormonesIcon from '../../images/Hormones.svg';
+import allergyFoodIcon from '../../images/allergy-icon-food.svg';
+import allergyEnvironmentIcon from '../../images/allergy-icon-environment.svg';
+import allergyWorkplaceIcon from '../../images/allergy-icon-workplace.svg';
+import CancerMarkersView from './CancerMarkersView';
+import { buildReportScreenMarkers, classifyReportGroupName, isCancerMarkerTest } from '../../utils/reportScreenMarkers';
 
-const FILTERS = ['Critical', 'Marginal', 'Optimal'];
+const FILTERS = ['Optimal', 'Marginal', 'Critical', 'Allergies', 'Cancer'];
+
+/** Set to `true` to show history timelines on blood marker stack cards. */
+const BLOOD_MARKER_CARD_HISTORY_ENABLED = true;
 
 const EMPTY_FILTER_MESSAGE = {
   Critical: 'No Critical Markers Detected',
   Marginal: 'No Marginal Markers Detected',
   Optimal: 'No Optimal Markers Detected',
+  Allergies: 'No Allergy Markers Detected',
 };
 
 /** Same limit as homepage Blood Markers list (`RiskAnalysisSection`). */
@@ -87,11 +112,15 @@ const RISK_META = {
   },
   increased: {
     label: 'MODERATE RISK',
-    color: '#E95D5C',
+    color: '#EE8B48',
   },
   high: {
     label: 'HIGH RISK',
     color: '#E95D5C',
+  },
+  pending: {
+    label: 'PENDING',
+    color: '#9A9A9A',
   },
 };
 
@@ -150,6 +179,17 @@ const METER_SEGMENTS = {
     { background: '#EF4444', boxShadow: '0 0 12px 0 rgba(239, 68, 68, 0.40)' },
     { background: '#EF4444', boxShadow: '0 0 12px 0 rgba(239, 68, 68, 0.40)' },
   ],
+  pending: [
+    { background: 'rgba(154, 154, 154, 0.35)' },
+    { background: 'rgba(154, 154, 154, 0.28)' },
+    { background: 'rgba(154, 154, 154, 0.22)' },
+    { background: 'rgba(154, 154, 154, 0.16)' },
+    { background: 'rgba(154, 154, 154, 0.12)' },
+    { background: 'rgba(154, 154, 154, 0.10)' },
+    { background: 'rgba(154, 154, 154, 0.08)' },
+    { background: 'rgba(154, 154, 154, 0.06)' },
+    { background: 'rgba(154, 154, 154, 0.05)' },
+  ],
 };
 
 const getRiskTypeFromBounds = (value, lowerRange, upperRange) => {
@@ -198,31 +238,86 @@ const getRiskColorByType = (type) => {
   return RISK_META[displayType]?.color || RISK_META.low.color;
 };
 
+const resolveCardHistoryPoints = (card, trendsByParameterKey = {}) => {
+  if (card?.cardRole === 'optimal-aggregate') {
+    return [];
+  }
+
+  const embedded = Array.isArray(card?.historyPoints) ? card.historyPoints : [];
+  const fromTrends = getTrendPointsForMarker(card, trendsByParameterKey);
+  const source = mergeBloodMarkerHistorySources(embedded, fromTrends);
+
+  if (source.length === 0) {
+    return [];
+  }
+
+  return buildBloodMarkerHistoryTimeline({
+    historyPoints: source,
+    currentValue: card?.rawValue ?? card?.value,
+    maxPoints: 3,
+    minPoints: 1,
+  });
+};
+
 const getOrganIcon = (organName) => {
+  if (String(organName || '').trim().toLowerCase() === 'other') {
+    return inflammationIcon;
+  }
   const key = String(organName || '').trim().toLowerCase();
+  if (key.includes('allerg')) {
+    if (/grass|mould|mold|yeast|weed|tree/.test(key)) {
+      return allergyEnvironmentIcon;
+    }
+    if (key.includes('occupational') || key.includes('work')) {
+      return allergyWorkplaceIcon;
+    }
+    return allergyFoodIcon;
+  }
   if (key.includes('hemogram')) {
     return haematologyIcon;
+  }
+  if (key === 'food') {
+    return allergyFoodIcon;
+  }
+  if (key === 'environment') {
+    return allergyEnvironmentIcon;
   }
   return ORGAN_ICON_BY_NAME[key] || liverIcon;
 };
 
-const authorizedGet = async (path) => authorizedRequest(path, { method: 'GET' });
+const authorizedGet = async (path) => authorizedRequest(path, {
+  method: 'GET',
+  missingAuthMessage: 'You are not logged in.',
+});
 
 const toOrganName = (groupName) => {
   const raw = String(groupName || '').trim();
   const normalized = raw.toLowerCase();
 
+  if (!normalized || normalized === 'other') {
+    return 'Other';
+  }
+
   const byKeyword = [
     ['haematology', 'Haematology'],
     ['hematology', 'Haematology'],
+    ['bilirubin', 'Liver'],
     ['liver', 'Liver'],
     ['kidney', 'Kidney'],
+    ['renal', 'Kidney'],
     ['vitamin', 'Vitamins'],
     ['lipid', 'Lipid'],
+    ['cholesterol', 'Lipid'],
+    ['triglyceride', 'Lipid'],
     ['iron', 'Iron'],
     ['thyroid', 'Thyroid'],
+    ['glucose', 'Diabetes'],
+    ['fasting sugar', 'Diabetes'],
+    ['hba1c', 'Diabetes'],
+    ['glycated', 'Diabetes'],
     ['diabetes', 'Diabetes'],
     ['inflammation', 'Inflammation'],
+    ['crp', 'Inflammation'],
     ['sleep', 'Sleep'],
     ['hormone', 'Hormones'],
     ['tumor', 'Tumor markers'],
@@ -235,7 +330,7 @@ const toOrganName = (groupName) => {
   }
 
   const cleaned = raw.replace(/\s*profile\s*$/i, '').trim();
-  return cleaned || 'Liver';
+  return cleaned || 'Other';
 };
 
 const formatValue = (value) => {
@@ -422,122 +517,469 @@ const getRepresentativeTest = (tests, desiredType) => {
   return null;
 };
 
-const buildSectionsFromApi = (payloadOrGroups) => {
-  const rawGroups = extractBloodParameterGroupsArray(payloadOrGroups);
+const applyLatestTrendToTest = (test, trendsByKey = {}) => {
+  const fromTrends = getTrendPointsForMarker(test, trendsByKey);
+  const merged = mergeBloodMarkerHistorySources(test.historyPoints, fromTrends);
+  const latest = merged[merged.length - 1];
+  const latestValue = Number.isFinite(Number(latest?.value))
+    ? Number(latest.value)
+    : test.rawValue;
+  const hasValue = Number.isFinite(Number(latestValue));
+  const hasRanges = Number.isFinite(Number(test.normalMin)) && Number.isFinite(Number(test.normalMax));
+  const isClassifiable = hasValue && hasRanges;
 
-  return rawGroups
-    .map((group, groupIndex) => {
-      const organ = toOrganName(pickBloodParameterGroupName(group));
-      const key = organ.toLowerCase();
-      const tests = getBloodParameterTestsFromGroup(group);
+  return {
+    ...test,
+    rawValue: hasValue ? Number(latestValue) : test.rawValue,
+    value: hasValue ? formatValue(latestValue) : test.value,
+    historyPoints: buildBloodMarkerHistoryTimeline({
+      historyPoints: merged,
+      currentValue: hasValue ? Number(latestValue) : test.rawValue,
+      maxPoints: 8,
+      minPoints: 1,
+    }),
+    isClassifiable,
+    riskType: isClassifiable
+      ? getRiskTypeFromBounds(Number(latestValue), test.normalMin, test.normalMax)
+      : null,
+  };
+};
 
-      const mappedTests = tests.map((test, index) => {
-        const n = normalizeBloodParameterTestRow(test);
-        const resolvedNumeric = resolveBloodParameterNumericValue(n, test);
-        const valueRaw = resolvedNumeric !== undefined ? resolvedNumeric : null;
-        const value = Number(valueRaw);
-        const hasValue = valueRaw !== null && valueRaw !== undefined && Number.isFinite(value);
+const finalizeSectionClassification = (section) => {
+  const tests = Array.isArray(section?.tests) ? section.tests : [];
+  const classifiableTests = tests.filter((test) => test.isClassifiable);
+  const highTests = classifiableTests.filter((test) => test.riskType === 'high');
+  const lowRiskTests = classifiableTests.filter((test) => (
+    test.riskType === 'moderate' || test.riskType === 'increased'
+  ));
+  const optimalTests = classifiableTests.filter((test) => test.riskType === 'low');
+  const noReferenceRangeHiddenCount = tests.filter((test) => !test.isClassifiable).length;
 
-        const lowerRaw = n.lower_range;
-        const higherRaw = n.higher_range;
-        let lower = Number(lowerRaw);
-        let higher = Number(higherRaw);
-        const numericRangesOk = lowerRaw !== null && lowerRaw !== undefined
-          && higherRaw !== null && higherRaw !== undefined
-          && Number.isFinite(lower)
-          && Number.isFinite(higher);
-        if (numericRangesOk && lower > higher) {
-          const swap = lower;
-          lower = higher;
-          higher = swap;
-        }
-        const hasRanges = numericRangesOk && lower <= higher;
-        const isClassifiable = hasValue && hasRanges;
+  const initialCategory = getCategoryFromTests(classifiableTests);
+  const primaryMarginalRiskType = getPrimaryMarginalRiskType(classifiableTests);
+  const category = initialCategory === 'Critical' && highTests.length === 0
+    ? 'Marginal'
+    : initialCategory === 'Marginal' && lowRiskTests.length === 0
+      ? 'Optimal'
+      : initialCategory;
 
-        return {
-          id: `${key}-test-${groupIndex}-${index}`,
-          marker: String(n.test_name || 'TEST').toUpperCase(),
-          title: String(n.test_name || 'Test'),
-          parameter_key: n.parameter_key || null,
-          diagnosticTestId: n.diagnostic_test_id
-            || n.test_id
-            || test?.diagnostic_test_id
-            || test?.diagnosticTestId
-            || test?.test_id
-            || test?.testId
-            || test?.id
-            || test?.diagnostic_test?.test_id
-            || test?.diagnostic_test?.id
-            || null,
-          value: hasValue ? formatValue(value) : '--',
-          unit: String(n.unit || '').trim(),
-          rawValue: hasValue ? value : null,
-          normalMin: hasRanges ? lower : null,
-          normalMax: hasRanges ? higher : null,
-          isClassifiable,
-          riskType: isClassifiable ? getRiskTypeFromBounds(value, lower, higher) : null,
-          causes: pickApiList(test, ['causes', 'cause', 'possible_causes', 'reason', 'reasons']),
-          effects: pickApiList(test, ['effects', 'effect', 'possible_effects', 'impact', 'impacts']),
-        };
-      }).filter((test) => test.rawValue !== null && Number.isFinite(test.rawValue));
+  const riskTypes = category === 'Critical'
+    ? ['high', primaryMarginalRiskType, 'low']
+    : category === 'Marginal'
+      ? [primaryMarginalRiskType, 'low']
+      : ['low'];
 
-      const noReferenceRangeHiddenCount = mappedTests.filter((test) => !test.isClassifiable).length;
-      const visibleTests = mappedTests.filter((test) => test.isClassifiable);
+  const primaryTheme = category === 'Critical'
+    ? 'high'
+    : category === 'Marginal'
+      ? primaryMarginalRiskType
+      : 'low';
 
-      const classifiableTests = visibleTests;
-      const highTests = visibleTests.filter((test) => test.riskType === 'high');
-      const lowRiskTests = visibleTests.filter((test) => test.riskType === 'moderate' || test.riskType === 'increased');
-      const optimalTests = visibleTests.filter((test) => test.riskType === 'low');
+  const visibleCount = classifiableTests.length;
+  const totalWithNumericValue = visibleCount + noReferenceRangeHiddenCount;
+  const parametersLabel = totalWithNumericValue > 0
+    ? `${totalWithNumericValue} parameter${totalWithNumericValue === 1 ? '' : 's'}`
+    : '0 parameters';
 
-      const initialCategory = getCategoryFromTests(mappedTests);
-      const primaryMarginalRiskType = getPrimaryMarginalRiskType(mappedTests);
-      const marginalTest = getRepresentativeTest(mappedTests, primaryMarginalRiskType);
-      const criticalTest = getRepresentativeTest(mappedTests, 'high');
+  return {
+    ...section,
+    tests: classifiableTests,
+    unclassifiedTests: tests.filter((test) => !test.isClassifiable),
+    noReferenceRangeHiddenCount,
+    classifiableTests,
+    highTests,
+    lowRiskTests,
+    optimalTests,
+    category,
+    riskTypes,
+    theme: primaryTheme,
+    primaryMarginalRiskType,
+    marginalTest: getRepresentativeTest(classifiableTests, primaryMarginalRiskType),
+    criticalTest: getRepresentativeTest(classifiableTests, 'high'),
+    parameters: parametersLabel,
+  };
+};
 
-      const category = initialCategory === 'Critical' && highTests.length === 0
-        ? 'Marginal'
-        : initialCategory === 'Marginal' && lowRiskTests.length === 0
-          ? 'Optimal'
-          : initialCategory;
+const resolveNumericRanges = (lowerRaw, higherRaw) => {
+  let lower = Number(lowerRaw);
+  let higher = Number(higherRaw);
+  const numericRangesOk = lowerRaw !== null && lowerRaw !== undefined
+    && higherRaw !== null && higherRaw !== undefined
+    && Number.isFinite(lower)
+    && Number.isFinite(higher);
+  if (numericRangesOk && lower > higher) {
+    const swap = lower;
+    lower = higher;
+    higher = swap;
+  }
+  const hasRanges = numericRangesOk && lower <= higher;
+  return {
+    normalMin: hasRanges ? lower : null,
+    normalMax: hasRanges ? higher : null,
+  };
+};
 
-      const riskTypes = category === 'Critical'
-        ? ['high', primaryMarginalRiskType, 'low']
-        : category === 'Marginal'
-          ? [primaryMarginalRiskType, 'low']
-          : ['low'];
+/** Index latest-report rows by parameter lookup keys for ranges / causes / effects. */
+const buildRangeLookupFromReportGroups = (payloadOrGroups) => {
+  const byKey = {};
+  extractBloodParameterGroupsArray(payloadOrGroups)
+    .filter((group) => !classifyReportGroupName(pickBloodParameterGroupName(group)))
+    .forEach((group) => {
+      const groupName = pickBloodParameterGroupName(group);
+      getBloodParameterTestsFromGroup(group)
+        .filter((test) => !isCancerMarkerTest(test))
+        .forEach((test) => {
+          const n = normalizeBloodParameterTestRow(test);
+          const ranges = resolveNumericRanges(n.lower_range, n.higher_range);
+          const meta = {
+            title: String(n.test_name || 'Test'),
+            parameter_key: n.parameter_key || null,
+            unit: String(n.unit || '').trim(),
+            normalMin: ranges.normalMin,
+            normalMax: ranges.normalMax,
+            diagnosticTestId: n.diagnostic_test_id
+              || n.test_id
+              || test?.diagnostic_test_id
+              || test?.diagnosticTestId
+              || test?.test_id
+              || test?.testId
+              || test?.id
+              || null,
+            causes: pickApiList(test, ['causes', 'cause', 'possible_causes', 'reason', 'reasons']),
+            effects: pickApiList(test, ['effects', 'effect', 'possible_effects', 'impact', 'impacts']),
+            groupName,
+            historyPoints: Array.isArray(n.history_points) && n.history_points.length > 0
+              ? n.history_points
+              : extractBloodParameterHistoryPoints(test),
+          };
+          listBloodParameterLookupKeys({
+            parameter_key: meta.parameter_key,
+            title: meta.title,
+            marker: meta.title,
+          }).forEach((key) => {
+            if (key && !byKey[key]) {
+              byKey[key] = meta;
+            }
+          });
+        });
+    });
+  return byKey;
+};
 
-      const primaryTheme = category === 'Critical'
-        ? 'high'
-        : category === 'Marginal'
-          ? primaryMarginalRiskType
-          : 'low';
+const findRangeMetaForMarker = (marker, rangeLookup = {}) => {
+  const keys = listBloodParameterLookupKeys(marker);
+  for (const key of keys) {
+    if (rangeLookup[key]) {
+      return rangeLookup[key];
+    }
+  }
+  return null;
+};
 
-      const visibleCount = visibleTests.length;
-      const totalWithNumericValue = visibleCount + noReferenceRangeHiddenCount;
-      const parametersLabel = totalWithNumericValue > 0
-        ? `${totalWithNumericValue} parameter${totalWithNumericValue === 1 ? '' : 's'}`
-        : '0 parameters';
+/**
+ * Build Blood Markers sections from grouped trends:
+ * same test_group across dates is one section; params carry multi-date points.
+ * Other is last; empty groups are already omitted by the normalizer.
+ */
+const buildSectionsFromGroupedTrends = (groupedGroups, trendsByKey = {}, rangeLookup = {}) => {
+  const sectionByOrgan = new Map();
 
-      return {
-        id: `api-${key}-${groupIndex}`,
+  (Array.isArray(groupedGroups) ? groupedGroups : []).forEach((group, groupIndex) => {
+    const organ = toOrganName(group?.test_group_name || group?.test_group_key);
+    const organKey = organ.toLowerCase();
+    if (!sectionByOrgan.has(organKey)) {
+      sectionByOrgan.set(organKey, {
+        id: `grouped-${organKey}`,
         organ,
-        parameters: parametersLabel,
-        theme: primaryTheme,
-        category,
-        riskTypes,
-        tests: visibleTests,
-        noReferenceRangeHiddenCount,
-        classifiableTests,
-        highTests,
-        lowRiskTests,
-        optimalTests,
-        primaryMarginalRiskType,
-        marginalTest,
-        criticalTest,
+        tests: [],
+        _isOther: organKey === 'other',
+        _order: groupIndex,
+      });
+    }
+
+    const section = sectionByOrgan.get(organKey);
+    const parameters = Array.isArray(group?.parameters) ? group.parameters : [];
+
+    parameters.forEach((param, index) => {
+      const parameterKey = String(param?.parameter_key || '').trim().toLowerCase();
+      const title = String(param?.parameter_name || humanizeBloodParameterName(parameterKey) || 'Test').trim();
+      const unit = String(param?.unit || '').trim();
+      const points = Array.isArray(param?.points) ? param.points : [];
+      const latestValue = Number.isFinite(Number(param?.latestValue))
+        ? Number(param.latestValue)
+        : (points.length > 0 ? Number(points[points.length - 1]?.value) : null);
+      const hasValue = Number.isFinite(latestValue);
+
+      const markerStub = {
+        parameter_key: parameterKey || null,
+        title,
+        marker: title,
       };
-    })
+      const rangeMeta = findRangeMetaForMarker(markerStub, rangeLookup);
+      const existing = section.tests.find((test) => testMatchesTrend(test, parameterKey, {
+        parameter: title,
+      }));
+      if (existing) {
+        return;
+      }
+
+      const test = applyLatestTrendToTest({
+        id: `${organKey}-test-${groupIndex}-${index}`,
+        marker: title.toUpperCase(),
+        title,
+        parameter_key: parameterKey || rangeMeta?.parameter_key || null,
+        diagnosticTestId: rangeMeta?.diagnosticTestId || null,
+        value: hasValue ? formatValue(latestValue) : '--',
+        unit: unit || rangeMeta?.unit || '',
+        rawValue: hasValue ? latestValue : null,
+        normalMin: rangeMeta?.normalMin ?? null,
+        normalMax: rangeMeta?.normalMax ?? null,
+        isClassifiable: false,
+        riskType: null,
+        historyPoints: points,
+        causes: rangeMeta?.causes || [],
+        effects: rangeMeta?.effects || [],
+      }, trendsByKey);
+
+      if (
+        (test.rawValue !== null && Number.isFinite(test.rawValue))
+        || (Number.isFinite(Number(test.normalMin)) && Number.isFinite(Number(test.normalMax)))
+      ) {
+        section.tests.push(test);
+      }
+    });
+  });
+
+  return Array.from(sectionByOrgan.values())
+    .map((section) => finalizeSectionClassification({
+      id: section.id,
+      organ: section.organ,
+      tests: section.tests,
+    }))
     .filter((section) => section.tests.length > 0 || section.noReferenceRangeHiddenCount > 0)
-    .sort((a, b) => a.organ.localeCompare(b.organ));
+    .sort((a, b) => {
+      const aOther = String(a.organ || '').toLowerCase() === 'other';
+      const bOther = String(b.organ || '').toLowerCase() === 'other';
+      if (aOther !== bOther) {
+        return aOther ? 1 : -1;
+      }
+      return a.organ.localeCompare(b.organ);
+    });
+};
+
+const buildSectionsFromApi = (payloadOrGroups, trendsByKey = {}) => {
+  const rawGroups = extractBloodParameterGroupsArray(payloadOrGroups)
+    .filter((group) => !classifyReportGroupName(pickBloodParameterGroupName(group)));
+
+  const sectionByOrgan = new Map();
+
+  rawGroups.forEach((group, groupIndex) => {
+    const organ = toOrganName(pickBloodParameterGroupName(group));
+    const key = organ.toLowerCase();
+    if (!sectionByOrgan.has(key)) {
+      sectionByOrgan.set(key, {
+        id: `api-${key}`,
+        organ,
+        tests: [],
+      });
+    }
+    const section = sectionByOrgan.get(key);
+    const tests = getBloodParameterTestsFromGroup(group).filter((test) => !isCancerMarkerTest(test));
+
+    tests.forEach((test, index) => {
+      const n = normalizeBloodParameterTestRow(test);
+      const resolvedNumeric = resolveBloodParameterNumericValue(n, test);
+      const valueRaw = resolvedNumeric !== undefined ? resolvedNumeric : null;
+      const value = Number(valueRaw);
+      const hasValue = valueRaw !== null && valueRaw !== undefined && Number.isFinite(value);
+      const ranges = resolveNumericRanges(n.lower_range, n.higher_range);
+
+      const mapped = applyLatestTrendToTest({
+        id: `${key}-test-${groupIndex}-${index}`,
+        marker: String(n.test_name || 'TEST').toUpperCase(),
+        title: String(n.test_name || 'Test'),
+        parameter_key: n.parameter_key || null,
+        diagnosticTestId: n.diagnostic_test_id
+          || n.test_id
+          || test?.diagnostic_test_id
+          || test?.diagnosticTestId
+          || test?.test_id
+          || test?.testId
+          || test?.id
+          || test?.diagnostic_test?.test_id
+          || test?.diagnostic_test?.id
+          || null,
+        value: hasValue ? formatValue(value) : '--',
+        unit: String(n.unit || '').trim(),
+        rawValue: hasValue ? value : null,
+        normalMin: ranges.normalMin,
+        normalMax: ranges.normalMax,
+        isClassifiable: false,
+        riskType: null,
+        historyPoints: (() => {
+          const embedded = Array.isArray(n.history_points) && n.history_points.length > 0
+            ? n.history_points
+            : extractBloodParameterHistoryPoints(test);
+          return buildBloodMarkerHistoryTimeline({
+            historyPoints: embedded,
+            currentValue: hasValue ? value : null,
+            maxPoints: 8,
+            minPoints: 1,
+          });
+        })(),
+        causes: pickApiList(test, ['causes', 'cause', 'possible_causes', 'reason', 'reasons']),
+        effects: pickApiList(test, ['effects', 'effect', 'possible_effects', 'impact', 'impacts']),
+      }, trendsByKey);
+
+      if (
+        (mapped.rawValue !== null && Number.isFinite(mapped.rawValue))
+        || (Number.isFinite(Number(mapped.normalMin)) && Number.isFinite(Number(mapped.normalMax)))
+      ) {
+        const dup = section.tests.some((existing) => testMatchesTrend(existing, mapped.parameter_key, {
+          parameter: mapped.title,
+        }));
+        if (!dup) {
+          section.tests.push(mapped);
+        }
+      }
+    });
+  });
+
+  return Array.from(sectionByOrgan.values())
+    .map((section) => finalizeSectionClassification(section))
+    .filter((section) => section.tests.length > 0 || section.noReferenceRangeHiddenCount > 0)
+    .sort((a, b) => {
+      const aOther = String(a.organ || '').toLowerCase() === 'other';
+      const bOther = String(b.organ || '').toLowerCase() === 'other';
+      if (aOther !== bOther) {
+        return aOther ? 1 : -1;
+      }
+      return a.organ.localeCompare(b.organ);
+    });
+};
+
+const collectSectionTests = (section) => ([
+  ...(section.tests || []),
+  ...(section.unclassifiedTests || []),
+  ...(section.highTests || []),
+  ...(section.lowRiskTests || []),
+  ...(section.optimalTests || []),
+]);
+
+const testMatchesTrend = (test, trendKey, entry) => {
+  const testKeys = new Set(listBloodParameterLookupKeys(test));
+  const trendKeys = listBloodParameterLookupKeys({
+    parameter_key: trendKey,
+    title: entry?.parameter,
+    marker: entry?.parameter,
+  });
+  return trendKeys.some((key) => testKeys.has(key));
+};
+
+const buildPriorPackageTest = (key, entry, index, rangeSource = null) => {
+  const points = Array.isArray(entry?.points) ? entry.points : [];
+  const latest = points[points.length - 1];
+  if (!latest || !Number.isFinite(Number(latest.value))) {
+    return null;
+  }
+
+  const title = humanizeBloodParameterName(entry?.parameter || key);
+  const value = Number(latest.value);
+  const normalMin = Number.isFinite(Number(rangeSource?.normalMin))
+    ? Number(rangeSource.normalMin)
+    : null;
+  const normalMax = Number.isFinite(Number(rangeSource?.normalMax))
+    ? Number(rangeSource.normalMax)
+    : null;
+  const hasRanges = normalMin !== null && normalMax !== null;
+  const isClassifiable = hasRanges;
+
+  return applyLatestTrendToTest({
+    id: rangeSource?.id || `prior-${key}-${index}`,
+    marker: title.toUpperCase(),
+    title,
+    parameter_key: rangeSource?.parameter_key || key,
+    diagnosticTestId: rangeSource?.diagnosticTestId || null,
+    value: formatValue(value),
+    unit: String(rangeSource?.unit || entry?.unit || '').trim(),
+    rawValue: value,
+    normalMin,
+    normalMax,
+    isClassifiable,
+    riskType: isClassifiable ? getRiskTypeFromBounds(value, normalMin, normalMax) : null,
+    fromPriorPackage: !rangeSource,
+    historyPoints: points,
+    causes: rangeSource?.causes || [],
+    effects: rangeSource?.effects || [],
+  }, { [key]: entry });
+};
+
+/** Keep last year's extra markers and put each profile in the latest-value category. */
+const attachPriorPackageMarkers = (sections, trendsByKey = {}) => {
+  const next = (Array.isArray(sections) ? sections : []).map((section) => ({
+    ...section,
+    tests: [...(section.tests || []), ...(section.unclassifiedTests || [])],
+    unclassifiedTests: [],
+  }));
+  const seenIdentity = new Set();
+
+  Object.entries(trendsByKey).forEach(([key, entry], index) => {
+    const points = Array.isArray(entry?.points) ? entry.points : [];
+    if (points.length === 0) {
+      return;
+    }
+
+    const identity = `${humanizeBloodParameterName(entry?.parameter || key).toLowerCase()}|${points.map((point) => `${point.date}:${point.value}`).join('|')}`;
+    if (seenIdentity.has(identity)) {
+      return;
+    }
+    seenIdentity.add(identity);
+
+    const existingMatch = next
+      .flatMap((section) => collectSectionTests(section).map((test) => ({ section, test })))
+      .find(({ test }) => testMatchesTrend(test, key, entry));
+
+    if (existingMatch) {
+      return;
+    }
+
+    const rangeSource = next
+      .flatMap((section) => collectSectionTests(section))
+      .find((test) => testMatchesTrend(test, key, entry) && Number.isFinite(Number(test.normalMin)));
+
+    const test = buildPriorPackageTest(key, entry, index, rangeSource || null);
+    if (!test || !test.isClassifiable) {
+      return;
+    }
+
+    const organ = toOrganName(entry?.test_group_name || entry?.test_group_key || test.title);
+    const organKey = organ.toLowerCase();
+    let section = next.find((item) => String(item.organ || '').toLowerCase() === organKey);
+
+    if (!section) {
+      section = {
+        id: `prior-${organKey}`,
+        organ,
+        tests: [],
+        unclassifiedTests: [],
+      };
+      next.push(section);
+    }
+
+    section.tests.push(test);
+  });
+
+  return next
+    .map((section) => finalizeSectionClassification(section))
+    .filter((section) => section.tests.length > 0)
+    .sort((a, b) => {
+      const aOther = String(a.organ || '').toLowerCase() === 'other';
+      const bOther = String(b.organ || '').toLowerCase() === 'other';
+      if (aOther !== bOther) {
+        return aOther ? 1 : -1;
+      }
+      return a.organ.localeCompare(b.organ);
+    });
 };
 
 const SwipeArrow = () => (
@@ -564,8 +1006,12 @@ const DotBullet = () => (
   </svg>
 );
 
-const RiskTrendIcon = ({ type }) => {
-  const color = getRiskColorByType(type);
+const RiskTrendIcon = ({ type, color: colorOverride }) => {
+  const color = colorOverride || getRiskColorByType(type);
+
+  if (type === 'pending') {
+    return null;
+  }
 
   if (type === 'low') {
     return (
@@ -582,6 +1028,123 @@ const RiskTrendIcon = ({ type }) => {
   );
 };
 
+const HISTORY_CAPSULE_TONES = {
+  low: {
+    value: '#4ADE80',
+    valueShadow: '0 0 4px rgba(74, 222, 128, 0.25)',
+    dim: '#66FF82',
+    solid: '#66FF82',
+    shadow: '0 0 12px 0 rgba(102, 255, 130, 0.4)',
+  },
+  moderate: {
+    value: '#F7EC33',
+    valueShadow: '0 0 4px rgba(247, 236, 51, 0.25)',
+    dim: '#DAC15A',
+    solid: '#F7EC33',
+    shadow: '0 0 12px 0 rgba(218, 193, 90, 0.4)',
+  },
+  increased: {
+    value: '#EE8B48',
+    valueShadow: '0 0 4px rgba(238, 139, 72, 0.25)',
+    dim: '#F79D1F',
+    solid: '#F79D1F',
+    shadow: '0 0 12px 0 rgba(247, 157, 31, 0.4)',
+  },
+  high: {
+    value: '#E95D5C',
+    valueShadow: '0 0 4px rgba(233, 93, 92, 0.25)',
+    dim: '#FF6B6A',
+    solid: '#FF6B6A',
+    shadow: '0 0 12px 0 rgba(233, 93, 92, 0.4)',
+  },
+};
+
+const historyCapsuleTone = (riskType) => (
+  HISTORY_CAPSULE_TONES[riskType]
+  || HISTORY_CAPSULE_TONES[getDisplayRiskType(riskType)]
+  || HISTORY_CAPSULE_TONES.low
+);
+
+const capsuleIsSolid = (count, index) => {
+  if (count === 9) return index >= 2 && index <= 6;
+  if (count === 4) return index === 1 || index === 2;
+  return index % 3 === 1;
+};
+
+/** Colored values over a dash track, dates underneath (1, 2, or 3 readings). */
+const BloodMarkerHistoryTimeline = ({
+  points = [],
+  normalMin = null,
+  normalMax = null,
+  currentRiskType = 'low',
+}) => {
+  if (!Array.isArray(points) || points.length < 1) {
+    return null;
+  }
+
+  const readingCount = points.length;
+  const dashesPerPoint = readingCount <= 1 ? 9 : readingCount === 2 ? 4 : 3;
+  const resolved = points.map((point, index) => {
+    const isLatest = index === points.length - 1;
+    const pointRisk = (
+      Number.isFinite(Number(normalMin)) && Number.isFinite(Number(normalMax))
+        ? getRiskTypeFromBounds(point.value, normalMin, normalMax)
+        : currentRiskType
+    );
+    const tone = historyCapsuleTone(pointRisk);
+    return {
+      key: `history-${index}-${point.value}-${point.date || index}`,
+      value: formatValue(point.value),
+      date: formatBloodMarkerHistoryDate(point.date) || (isLatest ? 'Now' : '—'),
+      isLatest,
+      tone,
+    };
+  });
+
+  return (
+    <div
+      className="blood-markers-page__history-bars"
+      aria-label="Previous results"
+    >
+      {resolved.map((point) => (
+        <div
+          key={point.key}
+          className={`blood-markers-page__history-bars-col${point.isLatest ? ' is-latest' : ''}`}
+        >
+          <span
+            className={`blood-markers-page__history-bars-value${point.isLatest ? ' is-latest' : ''}`}
+            style={{
+              color: point.tone.value,
+              textShadow: point.isLatest ? point.tone.valueShadow : undefined,
+            }}
+          >
+            {point.value}
+          </span>
+          <span className="blood-markers-page__history-bars-track" aria-hidden="true">
+            {Array.from({ length: dashesPerPoint }, (_, dashIndex) => {
+              const solid = capsuleIsSolid(dashesPerPoint, dashIndex);
+              return (
+                <span
+                  key={`${point.key}-dash-${dashIndex}`}
+                  className="blood-markers-page__history-bars-dash"
+                  style={{
+                    background: solid ? point.tone.solid : point.tone.dim,
+                    opacity: solid ? 1 : 0.5,
+                    boxShadow: point.isLatest ? point.tone.shadow : 'none',
+                  }}
+                />
+              );
+            })}
+          </span>
+          <span className={`blood-markers-page__history-bars-date${point.isLatest ? ' is-latest' : ''}`}>
+            {point.date}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const markerCards = (section) => {
   const cards = [];
 
@@ -594,13 +1157,22 @@ const markerCards = (section) => {
       parameter_key: test.parameter_key,
       diagnosticTestId: test.diagnosticTestId,
       riskType,
+      allergy: Boolean(test.allergy),
+      fromPriorPackage: Boolean(test.fromPriorPackage),
       normalMin: test.normalMin,
       normalMax: test.normalMax,
+      rawValue: test.rawValue,
+      historyPoints: Array.isArray(test.historyPoints) ? test.historyPoints : [],
       title: test.title,
       causes: test.causes,
       effects: test.effects,
     });
   };
+
+  if (section.category === 'Allergies') {
+    (section.tests || []).forEach((test, index) => pushTestCard(test, test.riskType || 'low', index));
+    return cards;
+  }
 
   if (section.category === 'Critical') {
     (section.highTests || []).forEach((test, index) => pushTestCard(test, 'high', index));
@@ -674,6 +1246,8 @@ const flattenCardsForListView = (cards) => {
           diagnosticTestId: test.diagnosticTestId,
           normalMin: test.normalMin,
           normalMax: test.normalMax,
+          rawValue: test.rawValue,
+          historyPoints: Array.isArray(test.historyPoints) ? test.historyPoints : [],
           title: test.title,
           causes: test.causes,
           effects: test.effects,
@@ -692,70 +1266,114 @@ const flattenCardsForListView = (cards) => {
   return rows;
 };
 
-const LIST_RISK_PILL_THEME = {
-  low: {
-    color: '#4ade80',
-    background: 'rgba(74, 222, 128, 0.1)',
-    border: 'rgba(74, 222, 128, 0.2)',
-  },
-  moderate: {
-    color: 'rgb(218, 193, 90)',
-    background: 'rgba(218, 193, 90, 0.1)',
-    border: 'rgba(218, 193, 90, 0.2)',
-  },
-  increased: {
-    color: '#ff6b6b',
-    background: 'rgba(255, 107, 107, 0.1)',
-    border: 'rgba(255, 107, 107, 0.2)',
-  },
-  high: {
-    color: '#ff6b6b',
-    background: 'rgba(255, 107, 107, 0.1)',
-    border: 'rgba(255, 107, 107, 0.2)',
-  },
-};
-
-const BloodMarkersViewAllList = ({ rows, section, onOpenDetail }) => (
-  <div className={`blood-markers-page__view-all-card blood-markers-page__view-all-card--${section.theme}`}>
-    <div className="blood-markers-page__view-all-card-inner">
-      {rows.map((row, index) => {
-        const displayRisk = getDisplayRiskType(row.riskType);
-        const riskMeta = RISK_META[displayRisk] || RISK_META.low;
-        const pillTheme = LIST_RISK_PILL_THEME[row.riskType] || LIST_RISK_PILL_THEME[displayRisk] || LIST_RISK_PILL_THEME.low;
-        const valueText = [row.value, row.unit].filter(Boolean).join(' ').trim();
-
-        return (
-          <React.Fragment key={row.id}>
-            {index > 0 ? <div className="blood-markers-page__view-all-divider" aria-hidden="true" /> : null}
-            <button
-              type="button"
-              className="blood-markers-page__view-all-row"
-              onClick={() => onOpenDetail({ ...row, organ: section.organ, parameters: section.parameters })}
-            >
-              <div className="blood-markers-page__view-all-row-copy">
-                <span className="blood-markers-page__view-all-marker">{row.marker}</span>
-                {valueText ? (
-                  <span className="blood-markers-page__view-all-value">{valueText}</span>
-                ) : null}
-              </div>
-              <span
-                className={`blood-markers-page__view-all-risk-pill blood-markers-page__view-all-risk-pill--${displayRisk}`}
-                style={{
-                  color: pillTheme.color,
-                  background: pillTheme.background,
-                  borderColor: pillTheme.border,
-                }}
-              >
-                <span className="blood-markers-page__view-all-risk-text">{riskMeta.label}</span>
-                <RiskTrendIcon type={row.riskType} />
-              </span>
-            </button>
-          </React.Fragment>
-        );
-      })}
-    </div>
-  </div>
+const ViewAllOverlayCloseIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <rect width="32" height="32" rx="16" fill="#063533" />
+    <path d="M23.1992 8.75C23.2127 8.75003 23.2258 8.75513 23.2354 8.76465C23.2449 8.77417 23.25 8.78732 23.25 8.80078C23.25 8.81422 23.2448 8.82738 23.2354 8.83691L16.6006 15.4697L16.0703 16L16.6006 16.5303L23.2354 23.1631C23.2448 23.1726 23.25 23.1858 23.25 23.1992C23.25 23.2127 23.2449 23.2258 23.2354 23.2354C23.2258 23.2449 23.2127 23.25 23.1992 23.25C23.1858 23.25 23.1726 23.2448 23.1631 23.2354L16.5303 16.6006L16 16.0703L15.4697 16.6006L8.83691 23.2354C8.82738 23.2448 8.81422 23.25 8.80078 23.25C8.78732 23.25 8.77417 23.2449 8.76465 23.2354C8.75513 23.2258 8.75003 23.2127 8.75 23.1992C8.75 23.1858 8.75518 23.1726 8.76465 23.1631L15.3994 16.5303L15.9297 16L15.3994 15.4697L8.76465 8.83691C8.75998 8.83221 8.75644 8.82643 8.75391 8.82031C8.75136 8.81415 8.75 8.80745 8.75 8.80078C8.75002 8.79414 8.75136 8.78739 8.75391 8.78125C8.75646 8.77514 8.75996 8.76933 8.76465 8.76465C8.76933 8.75996 8.77514 8.75646 8.78125 8.75391C8.78739 8.75136 8.79414 8.75002 8.80078 8.75C8.80745 8.75 8.81415 8.75136 8.82031 8.75391C8.82643 8.75644 8.83221 8.75998 8.83691 8.76465L15.4697 15.3994L16 15.9297L16.5303 15.3994L23.1631 8.76465C23.1726 8.75518 23.1858 8.75 23.1992 8.75Z" fill="white" stroke="white" strokeWidth="1.5" />
+  </svg>
 );
+
+const BloodMarkersViewAllPopup = ({
+  rows,
+  section,
+  organIcon,
+  trendsByParameterKey = {},
+  onClose,
+  onOpenDetail,
+}) => {
+  useEffect(() => {
+    const page = document.querySelector('.blood-markers-page');
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousPageOverflow = page ? page.style.overflow : '';
+    document.body.style.overflow = 'hidden';
+    if (page) {
+      page.style.overflow = 'hidden';
+    }
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      if (page) {
+        page.style.overflow = previousPageOverflow;
+      }
+    };
+  }, []);
+
+  const theme = getDisplayRiskType(section.theme);
+
+  return (
+    <div
+      className="blood-markers-page__view-all-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${section.organ} parameters`}
+      onClick={onClose}
+    >
+      <button
+        type="button"
+        className="blood-markers-page__view-all-overlay-close"
+        aria-label="Close"
+        onClick={onClose}
+      >
+        <ViewAllOverlayCloseIcon />
+      </button>
+
+      <div
+        className="blood-markers-page__view-all-sheet"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="blood-markers-page__view-all-sheet-header">
+          <div className={`blood-markers-page__organ-icon-box blood-markers-page__organ-icon-box--${section.theme}`}>
+            <img
+              src={organIcon}
+              alt=""
+              aria-hidden="true"
+              className={`blood-markers-page__organ-icon blood-markers-page__organ-icon--${theme}`}
+            />
+          </div>
+          <div className="blood-markers-page__view-all-sheet-copy">
+            <h2 className="blood-markers-page__view-all-sheet-title">{section.organ}</h2>
+            <p className="blood-markers-page__view-all-sheet-subtitle">{section.parameters}</p>
+          </div>
+        </div>
+
+        <div className="blood-markers-page__view-all-list">
+          {rows.map((row, index) => {
+            const markerName = String(row.marker || '').trim();
+            const historyPoints = BLOOD_MARKER_CARD_HISTORY_ENABLED
+              ? resolveCardHistoryPoints(row, trendsByParameterKey)
+              : [];
+
+            return (
+              <React.Fragment key={row.id}>
+                {index > 0 ? <div className="blood-markers-page__view-all-divider" aria-hidden="true" /> : null}
+                <button
+                  type="button"
+                  className="blood-markers-page__view-all-row blood-markers-page__view-all-row--bars"
+                  onClick={() => {
+                    onClose();
+                    onOpenDetail({ ...row, organ: section.organ, parameters: section.parameters });
+                  }}
+                >
+                  {markerName ? (
+                    <span className="blood-markers-page__view-all-marker">{markerName}</span>
+                  ) : null}
+                  <BloodMarkerHistoryTimeline
+                    points={historyPoints.length ? historyPoints : [{
+                      value: row.rawValue ?? row.value,
+                      date: '',
+                    }]}
+                    normalMin={row.normalMin}
+                    normalMax={row.normalMax}
+                    currentRiskType={row.riskType}
+                  />
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const BloodMarkersParameterRows = ({ rows, keyPrefix = '' }) => {
   const out = [];
@@ -946,7 +1564,7 @@ const getMarkerPercentForValue = (value, normalMin, normalMax) => {
   return 80 + (ratio * 20);
 };
 
-const BloodMarkerDetailView = ({ marker, onBack }) => {
+const BloodMarkerDetailView = ({ marker, onBack, trendsByParameterKey = {} }) => {
   const riskStripRef = useRef(null);
   const indicatorRef = useRef(null);
   const [diagnosticDetail, setDiagnosticDetail] = useState(null);
@@ -955,6 +1573,10 @@ const BloodMarkerDetailView = ({ marker, onBack }) => {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const descriptionRef = useRef(null);
   const [isDescriptionTruncated, setIsDescriptionTruncated] = useState(false);
+  const preloadedTrendPoints = useMemo(
+    () => getTrendPointsForMarker(marker, trendsByParameterKey),
+    [marker, trendsByParameterKey],
+  );
 
   useEffect(() => {
     let isActive = true;
@@ -1373,8 +1995,10 @@ const BloodMarkerDetailView = ({ marker, onBack }) => {
         className="blood-marker-detail__trends-section"
         variant="blood"
         bloodParameter={toBloodParameterKey(marker)}
+        preloadedPoints={preloadedTrendPoints}
         normalMin={detail.normalMin}
         normalMax={detail.normalMax}
+        unit={String(marker?.unit || detail.unit || '').trim()}
       />
 
       {!isOptimalMarker ? (
@@ -1437,7 +2061,7 @@ const BloodMarkerDetailView = ({ marker, onBack }) => {
   );
 };
 
-const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
+const BloodMarkerStackSection = ({ section, onOpenDetail, trendsByParameterKey = {} }) => {
   const [expandedLowCardIds, setExpandedLowCardIds] = useState({});
   const [isViewAllOpen, setIsViewAllOpen] = useState(false);
   const cards = markerCards(section);
@@ -1823,7 +2447,7 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
       return undefined;
     }
 
-    const BASE_CARD_PX = 136;
+    const BASE_CARD_PX = 156;
 
     const syncStackHeight = () => {
       if (isSwappingFromExpanded || !isAggregateFrontExpanded || !card) {
@@ -1870,10 +2494,10 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
               <button
                 type="button"
                 className="blood-markers-page__view-all-btn"
-                onClick={() => setIsViewAllOpen((prev) => !prev)}
+                onClick={() => setIsViewAllOpen(true)}
                 aria-expanded={isViewAllOpen}
               >
-                {isViewAllOpen ? 'View less' : 'View All'}
+                View All
               </button>
             ) : null}
           </div>
@@ -1881,10 +2505,6 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
         </div>
       </div>
 
-      {isViewAllOpen && showViewAllToggle ? (
-        <BloodMarkersViewAllList rows={listRows} section={section} onOpenDetail={onOpenDetail} />
-      ) : (
-      <>
       <div
         ref={stackRef}
         className={`blood-markers-page__stack${isSingleCardStack ? ' blood-markers-page__stack--single' : ''}${isAnimating ? ` blood-markers-page__stack--moving-${swipeDirection}` : ''}`}
@@ -1920,7 +2540,7 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
                 : 'hidden';
 
           const riskMeta = RISK_META[getDisplayRiskType(card.riskType)] || RISK_META.low;
-          const segments = METER_SEGMENTS[card.riskType];
+          const segments = METER_SEGMENTS[card.riskType] || METER_SEGMENTS.pending;
           const isAggregateOptimalCard = card.cardRole === 'optimal-aggregate';
           const isSingleOptimalPeerCard = card.riskType === 'low' && !isAggregateOptimalCard;
           const isOptimalPeerCard = isSingleOptimalPeerCard || isAggregateOptimalCard;
@@ -1928,6 +2548,16 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
           const aggregateDetailRows = isAggregateOptimalCard
             ? buildAggregateOptimalRows(card.aggregateTests)
             : [];
+          const historyPoints = BLOOD_MARKER_CARD_HISTORY_ENABLED
+            ? resolveCardHistoryPoints(card, trendsByParameterKey)
+            : [];
+          const showHistoryTimeline = BLOOD_MARKER_CARD_HISTORY_ENABLED
+            && historyPoints.length >= 1
+            && !isAggregateOptimalCard;
+          const unitLabel = String(card.unit || '').trim();
+          const unitDisplay = unitLabel
+            ? (unitLabel.startsWith('(') ? unitLabel : `(${unitLabel})`)
+            : '';
 
           return (
             <article
@@ -1937,7 +2567,7 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
                   frontStackCardRef.current = node;
                 }
               }}
-              className={`blood-markers-page__stack-card blood-markers-page__stack-card--${role} blood-markers-page__stack-card--theme-${card.riskType}${isOptimalPeerCard ? ' blood-markers-page__stack-card--optimal-peer' : ''}${isAggregateOptimalCard ? ' blood-markers-page__stack-card--optimal-aggregate' : ''}${isAggregateOptimalCard && isLowCardExpanded && role === 'front' ? ' blood-markers-page__stack-card--optimal-expanded' : ''}`}
+              className={`blood-markers-page__stack-card blood-markers-page__stack-card--${role} blood-markers-page__stack-card--theme-${card.riskType}${isOptimalPeerCard ? ' blood-markers-page__stack-card--optimal-peer' : ''}${isAggregateOptimalCard ? ' blood-markers-page__stack-card--optimal-aggregate' : ''}${isAggregateOptimalCard && isLowCardExpanded && role === 'front' ? ' blood-markers-page__stack-card--optimal-expanded' : ''}${showHistoryTimeline ? ' blood-markers-page__stack-card--history' : ''}${card.allergy ? ' blood-markers-page__stack-card--allergy' : ''}`}
               onClick={() => {
                 if (isAggregateOptimalCard) {
                   setExpandedLowCardIds((prev) => ({ ...prev, [card.id]: !prev[card.id] }));
@@ -1982,6 +2612,24 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
                         </span>
                         <span className="blood-markers-page__optimal-title">{OPTIMAL_AGGREGATE_RANGE_TITLE}</span>
                       </>
+                    ) : showHistoryTimeline ? (
+                      <>
+                        <span
+                          className="blood-markers-page__marker-label"
+                          title={
+                            String(card.marker ?? '').length > BLOOD_MARKERS_STACK_CARD_NAME_MAX
+                              ? String(card.marker)
+                              : undefined
+                          }
+                        >
+                          {truncateBloodMarkersStackCardName(card.marker)}
+                        </span>
+                        {unitDisplay ? (
+                          <span className="blood-markers-page__marker-unit blood-markers-page__marker-unit--history">
+                            {unitDisplay}
+                          </span>
+                        ) : null}
+                      </>
                     ) : (
                       <>
                         <span
@@ -1994,16 +2642,18 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
                         >
                           {truncateBloodMarkersStackCardName(card.marker)}
                         </span>
-                        <div className="blood-markers-page__marker-value-row">
-                          <span className="blood-markers-page__marker-value">{card.value}</span>
-                          <span className="blood-markers-page__marker-unit">{card.unit}</span>
-                        </div>
+                        {card.value || card.unit ? (
+                          <div className="blood-markers-page__marker-value-row">
+                            <span className="blood-markers-page__marker-value">{card.value}</span>
+                            <span className="blood-markers-page__marker-unit">{card.unit}</span>
+                          </div>
+                        ) : null}
                       </>
                     )}
                   </div>
                 </div>
 
-                {!isOptimalPeerCard ? (
+                {!isOptimalPeerCard || showHistoryTimeline || card.allergy ? (
                   <span className="blood-markers-page__risk-chip">
                     <span className="blood-markers-page__risk-chip-text" style={{ color: riskMeta.color }}>{riskMeta.label}</span>
                     <RiskTrendIcon type={card.riskType} />
@@ -2011,29 +2661,40 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
                 ) : null}
               </div>
 
-              <div className="blood-markers-page__card-bottom-row">
-                <div className="blood-markers-page__meter" aria-hidden="true">
-                  {segments.map((segment, segmentIndex) => (
-                    <span
-                      key={`${card.id}-seg-${segmentIndex}`}
-                      className="blood-markers-page__meter-pill"
-                      style={{ background: segment.background, boxShadow: segment.boxShadow || 'none' }}
-                    />
-                  ))}
+              {showHistoryTimeline ? (
+                <div className="blood-markers-page__card-bottom-row blood-markers-page__card-bottom-row--history">
+                  <BloodMarkerHistoryTimeline
+                    points={historyPoints}
+                    normalMin={card.normalMin}
+                    normalMax={card.normalMax}
+                    currentRiskType={card.riskType}
+                  />
                 </div>
-                {isAggregateOptimalCard ? (
-                  <span
-                    className={`blood-markers-page__optimal-chevron ${isLowCardExpanded ? 'blood-markers-page__optimal-chevron--expanded' : ''}`}
-                    aria-hidden="true"
-                  >
-                    <DownChevron />
-                  </span>
-                ) : (
-                  <span className="blood-markers-page__card-chevron" aria-hidden="true">
-                    <CardChevron />
-                  </span>
-                )}
-              </div>
+              ) : (
+                <div className="blood-markers-page__card-bottom-row">
+                  <div className="blood-markers-page__meter" aria-hidden="true">
+                    {segments.map((segment, segmentIndex) => (
+                      <span
+                        key={`${card.id}-seg-${segmentIndex}`}
+                        className="blood-markers-page__meter-pill"
+                        style={{ background: segment.background, boxShadow: segment.boxShadow || 'none' }}
+                      />
+                    ))}
+                  </div>
+                  {isAggregateOptimalCard ? (
+                    <span
+                      className={`blood-markers-page__optimal-chevron ${isLowCardExpanded ? 'blood-markers-page__optimal-chevron--expanded' : ''}`}
+                      aria-hidden="true"
+                    >
+                      <DownChevron />
+                    </span>
+                  ) : card.allergy ? null : (
+                    <span className="blood-markers-page__card-chevron" aria-hidden="true">
+                      <CardChevron />
+                    </span>
+                  )}
+                </div>
+              )}
 
               {isAggregateOptimalCard ? (
                 <div
@@ -2056,19 +2717,46 @@ const BloodMarkerStackSection = ({ section, onOpenDetail }) => {
           <span className="blood-markers-page__swipe-arrow"><SwipeArrow /></span>
         </div>
       ) : null}
-      </>
-      )}
+
+      {isViewAllOpen && showViewAllToggle ? (
+        <BloodMarkersViewAllPopup
+          rows={listRows}
+          section={section}
+          organIcon={organIcon}
+          trendsByParameterKey={trendsByParameterKey}
+          onClose={() => setIsViewAllOpen(false)}
+          onOpenDetail={onOpenDetail}
+        />
+      ) : null}
     </section>
   );
 };
 
-const BloodMarkersPage = ({ onBack, initialDetailMarker = null, onInitialDetailConsumed }) => {
-  const [activeFilter, setActiveFilter] = useState('Optimal');
+const BloodMarkersPage = ({
+  onBack,
+  initialDetailMarker = null,
+  onInitialDetailConsumed,
+  initialFilter = null,
+}) => {
+  const [activeFilter, setActiveFilter] = useState(
+    initialFilter === 'Cancer' || initialFilter === 'Allergies' ? initialFilter : 'Optimal',
+  );
+  const accentFilterRef = useRef(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMarker, setSelectedMarker] = useState(null);
   const [apiSections, setApiSections] = useState([]);
+  const [reportCancerGroups, setReportCancerGroups] = useState(null);
+  const [reportAllergySections, setReportAllergySections] = useState(null);
   const [hasLoadedReport, setHasLoadedReport] = useState(false);
+  const [trendsByParameterKey, setTrendsByParameterKey] = useState({});
+
+  useLayoutEffect(() => {
+    if (activeFilter !== 'Cancer' && activeFilter !== 'Allergies') {
+      return;
+    }
+    accentFilterRef.current?.scrollIntoView({ inline: 'end', block: 'nearest' });
+  }, [activeFilter]);
 
   useEffect(() => {
     if (!initialDetailMarker) {
@@ -2095,24 +2783,77 @@ const BloodMarkersPage = ({ onBack, initialDetailMarker = null, onInitialDetailC
     let isActive = true;
 
     const loadBloodMarkers = async () => {
-      try {
-        const { assessmentId, response } = await fetchLatestAssessmentReport(
+      const [reportResult, groupedResult] = await Promise.allSettled([
+        fetchLatestAssessmentReport(
           (assessmentId) => `/reports/${assessmentId}/blood-parameters`
-        );
-        if (isActive) {
-          const groups = Number(assessmentId) > 0
-            ? buildBloodParametersGroupsForAssessment(assessmentId, response)
-            : normalizeBloodParametersReportPayload(response);
-          setApiSections(buildSectionsFromApi(groups));
-          setHasLoadedReport(true);
+        ),
+        fetchBloodParameterTrendsGrouped({ ttlMs: 60000 }),
+      ]);
+
+      if (!isActive) {
+        return;
+      }
+
+      let trendsByKey = {};
+      let groupedSections = null;
+
+      if (groupedResult.status === 'fulfilled') {
+        const normalized = normalizeGroupedBloodParameterTrends(groupedResult.value);
+        trendsByKey = normalized.trendsByKey || {};
+        if (Array.isArray(normalized.groups) && normalized.groups.length > 0) {
+          groupedSections = normalized.groups;
         }
-      } catch (error) {
-        console.error('Failed to load blood marker report:', error);
-        if (isActive) {
-          setApiSections([]);
-          setHasLoadedReport(true);
+      } else {
+        console.warn(
+          'Failed to load grouped blood parameter trends:',
+          groupedResult.reason?.message || groupedResult.reason,
+        );
+        try {
+          const flatTrends = await fetchBloodParameterTrends({ ttlMs: 60000 });
+          if (!isActive) {
+            return;
+          }
+          trendsByKey = normalizeBloodParameterTrendsByKey(flatTrends);
+        } catch (flatError) {
+          console.warn(
+            'Failed to load blood parameter trends:',
+            flatError?.message || flatError,
+          );
         }
       }
+
+      setTrendsByParameterKey(flattenBloodParameterTrendPoints(trendsByKey));
+
+      if (reportResult.status === 'fulfilled') {
+        const { assessmentId, response } = reportResult.value;
+        const groups = Number(assessmentId) > 0
+          ? buildBloodParametersGroupsForAssessment(assessmentId, response)
+          : normalizeBloodParametersReportPayload(response);
+        const rangeLookup = buildRangeLookupFromReportGroups(groups);
+
+        if (groupedSections) {
+          setApiSections(buildSectionsFromGroupedTrends(groupedSections, trendsByKey, rangeLookup));
+        } else {
+          setApiSections(
+            attachPriorPackageMarkers(buildSectionsFromApi(groups, trendsByKey), trendsByKey),
+          );
+        }
+
+        const reportMarkers = buildReportScreenMarkers(response, assessmentId);
+        setReportCancerGroups(reportMarkers.cancerCards);
+        setReportAllergySections(reportMarkers.hasAllergy ? reportMarkers.allergySections : null);
+        setHasLoadedReport(true);
+        return;
+      }
+
+      console.error('Failed to load blood marker report:', reportResult.reason);
+      if (groupedSections) {
+        setApiSections(buildSectionsFromGroupedTrends(groupedSections, trendsByKey, {}));
+      } else {
+        setApiSections(attachPriorPackageMarkers(buildSectionsFromApi([], trendsByKey), trendsByKey));
+      }
+      setReportCancerGroups([]);
+      setHasLoadedReport(true);
     };
 
     loadBloodMarkers();
@@ -2123,8 +2864,11 @@ const BloodMarkersPage = ({ onBack, initialDetailMarker = null, onInitialDetailC
   }, []);
 
   const sections = useMemo(() => {
+    if (activeFilter === 'Allergies') {
+      return reportAllergySections || [];
+    }
     return apiSections.filter((section) => section.category === activeFilter);
-  }, [activeFilter, apiSections]);
+  }, [activeFilter, apiSections, reportAllergySections]);
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredSections = normalizedQuery
     ? sections.filter((section) => {
@@ -2139,7 +2883,11 @@ const BloodMarkersPage = ({ onBack, initialDetailMarker = null, onInitialDetailC
   if (selectedMarker) {
     return (
       <div className="blood-markers-page">
-        <BloodMarkerDetailView marker={selectedMarker} onBack={() => setSelectedMarker(null)} />
+        <BloodMarkerDetailView
+          marker={selectedMarker}
+          trendsByParameterKey={trendsByParameterKey}
+          onBack={() => setSelectedMarker(null)}
+        />
       </div>
     );
   }
@@ -2197,7 +2945,8 @@ const BloodMarkersPage = ({ onBack, initialDetailMarker = null, onInitialDetailC
             <button
               key={filter}
               type="button"
-              className={`blood-markers-page__filter-pill ${isActive ? 'blood-markers-page__filter-pill--active' : ''}`}
+              ref={isActive && (filter === 'Cancer' || filter === 'Allergies') ? accentFilterRef : undefined}
+              className={`blood-markers-page__filter-pill${filter === 'Cancer' || filter === 'Allergies' ? ' blood-markers-page__filter-pill--cancer' : ''}${isActive ? ' blood-markers-page__filter-pill--active' : ''}`}
               onClick={() => setActiveFilter(filter)}
               role="tab"
               aria-selected={isActive}
@@ -2211,13 +2960,20 @@ const BloodMarkersPage = ({ onBack, initialDetailMarker = null, onInitialDetailC
       <div
         className={`blood-markers-page__sections${showFilterEmptyState ? ' blood-markers-page__sections--empty' : ''}`}
       >
-        {showFilterEmptyState ? (
+        {activeFilter === 'Cancer' ? (
+          <CancerMarkersView query={searchQuery} groups={reportCancerGroups} />
+        ) : showFilterEmptyState ? (
           <p className="blood-markers-page__empty" role="status">
             {EMPTY_FILTER_MESSAGE[activeFilter]}
           </p>
         ) : (
           filteredSections.map((section) => (
-            <BloodMarkerStackSection key={section.id} section={section} onOpenDetail={setSelectedMarker} />
+            <BloodMarkerStackSection
+              key={section.id}
+              section={section}
+              onOpenDetail={section.category === 'Allergies' ? () => {} : setSelectedMarker}
+              trendsByParameterKey={trendsByParameterKey}
+            />
           ))
         )}
       </div>

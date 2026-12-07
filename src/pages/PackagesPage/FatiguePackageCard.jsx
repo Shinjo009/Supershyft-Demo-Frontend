@@ -1,5 +1,5 @@
 import React from 'react';
-import fatigueCardBg from '../../images/PackagesPage/fatigue-card-bg.webp';
+import fatigueCardBg from '../../images/PackagesPage/fatigue-card-bg.png';
 import PackageFaceCard, {
   getPackageTitle,
   getPopularGenderBadges,

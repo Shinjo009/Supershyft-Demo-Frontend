@@ -7,7 +7,7 @@
 
 .privacy-page__main {
   flex: 1;
-  padding: var(--app-page-pad-top) 20px 0 20px;
+  padding: 20px 20px 0 20px;
   box-sizing: border-box;
 }
 
@@ -18,7 +18,7 @@
   gap: 8px;
   width: 100%;
   position: relative;
-  top: 0;
+  top: 20px;
   height: 56px;
   box-sizing: border-box;
 }

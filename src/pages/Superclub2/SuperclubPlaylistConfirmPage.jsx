@@ -10,7 +10,6 @@ import line365 from '../../images/Superclub2/Line 365.svg';
 import line368 from '../../images/Superclub2/Line 368.svg';
 import line363 from '../../images/Superclub2/Line 363.svg';
 import bookmarkIcon from '../../images/Superclub2/playlist-tile-bookmark.svg';
-import { preloadSuperclub2TileImages } from '../../utils/superclub2ImagePreload';
 import './SuperclubPlaylistConfirmPage.css';
 
 /** Figma 4558:17391 — 159.5×159.5 tiles; uniform fan overlap; shared `top` for wave alignment. */
@@ -73,10 +72,10 @@ function playlistFanTiles(cards, idSuffix, listItem, slotLeftPx) {
       >
         <div className="superclub-pc__tile-motion">
           <div className="superclub-pc__tile-media">
-            <img src={card.image} alt="" className="superclub-pc__tile-img" draggable={false} loading="eager" decoding="async" fetchPriority="high" />
+            <img src={card.image} alt="" className="superclub-pc__tile-img" draggable={false} loading="lazy" />
           </div>
           <div className="superclub-pc__tile-ghost" aria-hidden>
-            <img src={card.image} alt="" className="superclub-pc__tile-ghost-img" draggable={false} loading="eager" decoding="async" />
+            <img src={card.image} alt="" className="superclub-pc__tile-ghost-img" draggable={false} />
           </div>
           <div className="superclub-pc__tile-grad-a" aria-hidden />
           <div className="superclub-pc__tile-grad-b" aria-hidden />
@@ -108,6 +107,7 @@ export default function SuperclubPlaylistConfirmPage({
   onNavigateToDoctors,
   onNavigateToPackages,
   onNavigateToSuperClub,
+  onOpenCura,
   onStayUpdated,
 }) {
   const cards = useMemo(() => {
@@ -121,10 +121,6 @@ export default function SuperclubPlaylistConfirmPage({
   const fanTrackRef = useRef(null);
   const slotLeftPxRef = useRef(SLOT_LEFT_PX);
   const [slotLeftPx, setSlotLeftPx] = useState(SLOT_LEFT_PX);
-
-  useLayoutEffect(() => {
-    void preloadSuperclub2TileImages();
-  }, []);
 
   useLayoutEffect(() => {
     const root = fanMarqueeRef.current;
@@ -217,9 +213,13 @@ export default function SuperclubPlaylistConfirmPage({
       }
       if (itemId === 'super-club' && onNavigateToSuperClub) {
         onNavigateToSuperClub();
+        return;
+      }
+      if (itemId === 'cura' && onOpenCura) {
+        onOpenCura();
       }
     },
-    [onNavigateHome, onNavigateToDoctors, onNavigateToPackages, onNavigateToSuperClub]
+    [onNavigateHome, onNavigateToDoctors, onNavigateToPackages, onNavigateToSuperClub, onOpenCura]
   );
 
   const handleStay = useCallback(() => {

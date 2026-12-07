@@ -12,12 +12,44 @@ import ques2Icon from '../../images/ques-2.svg';
 import ques3Icon from '../../images/ques-3.svg';
 import ques4Icon from '../../images/ques-4.svg';
 import ques5Icon from '../../images/ques-5.svg';
-import quesArrow from '../../images/ques-arrow.svg';
 import tickIcon from '../../images/ques-tick.svg';
 import AnthInd from '../../images/Anth-Ind.svg';
 import waistGif from '../../images/waist-gif.gif';
 import hipGif from '../../images/hip-gif.gif';
 import './HealthAssessmentPage.css';
+import HealthAssessmentScenario2Category from './HealthAssessmentScenario2Category';
+import { PageBackdrop } from '../../newDesQues/components/PageBackdrop';
+import { HealthAssessmentStep } from '../../newDesQues/components/HealthAssessmentStep';
+import { SectionCompleteHub } from '../../newDesQues/components/SectionCompleteHub';
+import backgroundAssessmentSvg from '../../newDesQues/assets/Background.svg';
+import familyHistoryBackgroundSvg from '../../newDesQues/assets/family history.svg';
+import lifestyleHabitsBackgroundSvg from '../../newDesQues/assets/lifestyle-habits/background.svg';
+import nutritionLogBackgroundSvg from '../../newDesQues/assets/nutritionlogstart.svg';
+import nutritionEndBackgroundSvg from '../../newDesQues/assets/nutritionend.svg';
+
+const HA_ROUTE_CATEGORY_KEY = {
+  anthropometry: 'anthropometry',
+  'family-history': 'family_history',
+  'lifestyle-habits': 'lifestyle_habits',
+  'nutrition-log': 'nutrition_log',
+  vitals: 'vitals',
+};
+
+const HA_ROUTE_HUB_VARIANT = {
+  anthropometry: 'anthropometry',
+  'family-history': 'family',
+  'lifestyle-habits': 'lifestyle',
+  'nutrition-log': 'nutrition',
+  vitals: 'vitals',
+};
+
+const haHubBackdropForVariant = (variant) => {
+  if (variant === 'lifestyle') return lifestyleHabitsBackgroundSvg;
+  if (variant === 'nutrition') return nutritionLogBackgroundSvg;
+  if (variant === 'family') return familyHistoryBackgroundSvg;
+  if (variant === 'vitals') return nutritionEndBackgroundSvg;
+  return backgroundAssessmentSvg;
+};
 
 const AnthropometryTriangleArrow = ({ direction = 'right' }) => {
   const rotation = direction === 'left' ? '180deg' : direction === 'up' ? '-90deg' : direction === 'down' ? '90deg' : '0deg';
@@ -91,20 +123,32 @@ const roundToWholeNumber = (value, fallback = 0) => {
   return Math.round(numericValue);
 };
 
-const MIN_HEIGHT_CM = 120;
-const MAX_HEIGHT_CM = 215;
-const MIN_HEIGHT_INCHES = 47;
-const MAX_HEIGHT_INCHES = 83; // 6'11"
+const MIN_HEIGHT_CM = 50;
+const MAX_HEIGHT_CM = 250;
+const MIN_HEIGHT_INCHES = 17;
+const MAX_HEIGHT_INCHES = 101;
 const DEFAULT_HEIGHT_CM = 165;
 const DEFAULT_HEIGHT_FEET = 5;
 const DEFAULT_HEIGHT_INCHES = 5;
 
-const MIN_CIRCUMFERENCE_INCHES = 22;
-const MAX_CIRCUMFERENCE_INCHES = 45;
-const MIN_CIRCUMFERENCE_CM = 60;
-const MAX_CIRCUMFERENCE_CM = 120;
-const DEFAULT_CIRCUMFERENCE_INCHES = 32;
-const DEFAULT_CIRCUMFERENCE_CM = 80;
+const MIN_WAIST_CM = 60;
+const MAX_WAIST_CM = 150;
+const MIN_WAIST_IN = 24;
+const MAX_WAIST_IN = 59;
+const DEFAULT_WAIST_CM = 90;
+const DEFAULT_WAIST_IN = 35;
+
+const MIN_HIP_CM = 70;
+const MAX_HIP_CM = 160;
+const MIN_HIP_IN = 28;
+const MAX_HIP_IN = 62;
+const DEFAULT_HIP_CM = 95;
+const DEFAULT_HIP_IN = 37;
+
+const MIN_WEIGHT_KG = 20;
+const MAX_WEIGHT_KG = 130;
+const MIN_WEIGHT_LB = 44;
+const MAX_WEIGHT_LB = 660;
 
 const resolvePreferredUnitOption = (options = [], preferredUnit = '', fallback = '-') => {
   if (!Array.isArray(options) || options.length === 0) {
@@ -212,19 +256,46 @@ const isInchUnit = (value) => {
   return token === 'in' || token === 'inch' || token.includes('inches');
 };
 
-const getCircumferenceRangeForUnit = (unit) => {
+const isPoundUnit = (value) => {
+  const token = normalizeUnitToken(value);
+  return token === 'lb' || token === 'lbs' || token.includes('pound');
+};
+
+const getWeightRangeForUnit = (unit) => {
+  if (isPoundUnit(unit)) {
+    return { min: MIN_WEIGHT_LB, max: MAX_WEIGHT_LB };
+  }
+  return { min: MIN_WEIGHT_KG, max: MAX_WEIGHT_KG };
+};
+
+const getCircumferenceRangeForUnit = (unit, kind = 'waist') => {
   if (isCentimeterUnit(unit)) {
+    if (kind === 'hip') {
+      return {
+        min: MIN_HIP_CM,
+        max: MAX_HIP_CM,
+        defaultValue: DEFAULT_HIP_CM,
+      };
+    }
     return {
-      min: MIN_CIRCUMFERENCE_CM,
-      max: MAX_CIRCUMFERENCE_CM,
-      defaultValue: DEFAULT_CIRCUMFERENCE_CM,
+      min: MIN_WAIST_CM,
+      max: MAX_WAIST_CM,
+      defaultValue: DEFAULT_WAIST_CM,
+    };
+  }
+
+  if (kind === 'hip') {
+    return {
+      min: MIN_HIP_IN,
+      max: MAX_HIP_IN,
+      defaultValue: DEFAULT_HIP_IN,
     };
   }
 
   return {
-    min: MIN_CIRCUMFERENCE_INCHES,
-    max: MAX_CIRCUMFERENCE_INCHES,
-    defaultValue: DEFAULT_CIRCUMFERENCE_INCHES,
+    min: MIN_WAIST_IN,
+    max: MAX_WAIST_IN,
+    defaultValue: DEFAULT_WAIST_IN,
   };
 };
 
@@ -383,7 +454,7 @@ const AnthropometryQuestionLabel = ({ className = '', children, showRequired, id
 const EmbeddedAnthropometryPage = ({ onBack, onContinue, questions = [], initialValues = {}, categoryHeading = 'Anthropometry' }) => {
   const [height, setHeight] = useState(roundToWholeNumber(initialValues?.height, DEFAULT_HEIGHT_CM));
   const [weight, setWeight] = useState(() => parseInitialAnthropometryWeight(initialValues?.weight));
-  const [waist, setWaist] = useState(roundToWholeNumber(initialValues?.waist, DEFAULT_CIRCUMFERENCE_INCHES));
+  const [waist, setWaist] = useState(roundToWholeNumber(initialValues?.waist, DEFAULT_WAIST_IN));
   const [heightUnit, setHeightUnit] = useState(initialValues?.heightUnit || '-');
   const [weightUnit, setWeightUnit] = useState(initialValues?.weightUnit || '-');
   const [waistUnit, setWaistUnit] = useState(initialValues?.waistUnit || 'in');
@@ -430,7 +501,7 @@ const EmbeddedAnthropometryPage = ({ onBack, onContinue, questions = [], initial
   useEffect(() => {
     setHeight(roundToWholeNumber(initialValues?.height, DEFAULT_HEIGHT_CM));
     setWeight(parseInitialAnthropometryWeight(initialValues?.weight));
-    setWaist(roundToWholeNumber(initialValues?.waist, DEFAULT_CIRCUMFERENCE_INCHES));
+    setWaist(roundToWholeNumber(initialValues?.waist, DEFAULT_WAIST_IN));
     setHeightUnit(
       resolvePreferredUnitOption(
         heightUnitOptions,
@@ -537,6 +608,10 @@ const EmbeddedAnthropometryPage = ({ onBack, onContinue, questions = [], initial
 
   const handleWaistTouchEnd = () => { waistTouchLastX.current = null; };
 
+  const weightRange = getWeightRangeForUnit(weightUnit);
+  const minHeightFeet = Math.floor(MIN_HEIGHT_INCHES / 12);
+  const maxHeightFeet = Math.floor(MAX_HEIGHT_INCHES / 12);
+
   const handleWeightInput = (e) => {
     const raw = String(e.target.value || '').trim();
     if (raw === '') {
@@ -554,7 +629,7 @@ const EmbeddedAnthropometryPage = ({ onBack, onContinue, questions = [], initial
       setWeight(null);
       return;
     }
-    const nextWeight = clamp(next, 0, 250);
+    const nextWeight = clamp(next, weightRange.min, weightRange.max);
     setWeight(nextWeight);
     if (isProvidedAnthropometryNumber(nextWeight)) {
       setSubmitAttempted(false);
@@ -565,8 +640,18 @@ const EmbeddedAnthropometryPage = ({ onBack, onContinue, questions = [], initial
     if (weight == null) {
       return;
     }
-    setWeight((prev) => (prev == null ? null : clamp(prev, 0, 250)));
+    setWeight((prev) => (prev == null ? null : clamp(prev, weightRange.min, weightRange.max)));
   };
+
+  useEffect(() => {
+    const range = getWeightRangeForUnit(weightUnit);
+    setWeight((prev) => {
+      if (prev == null) {
+        return prev;
+      }
+      return clamp(prev, range.min, range.max);
+    });
+  }, [weightUnit]);
 
   useEffect(() => {
     if (!usesFeetInchesHeightUnit) return;
@@ -596,7 +681,7 @@ const EmbeddedAnthropometryPage = ({ onBack, onContinue, questions = [], initial
 
   const handleFeetChange = (e) => {
     const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 1);
-    const nextFeet = raw === '' ? 0 : clamp(Number(raw), 3, 6);
+    const nextFeet = raw === '' ? 0 : clamp(Number(raw), minHeightFeet, maxHeightFeet);
     setHeightFeet(nextFeet);
     const totalInches = clamp(nextFeet * 12 + heightInches, MIN_HEIGHT_INCHES, MAX_HEIGHT_INCHES);
     setHeight(Math.round(totalInches * 2.54));
@@ -604,7 +689,7 @@ const EmbeddedAnthropometryPage = ({ onBack, onContinue, questions = [], initial
 
   const handleFeetStep = (delta) => {
     setHeightFeet((prev) => {
-      const nextFeet = clamp(prev + delta, 3, 6);
+      const nextFeet = clamp(prev + delta, minHeightFeet, maxHeightFeet);
       const totalInches = clamp(nextFeet * 12 + heightInches, MIN_HEIGHT_INCHES, MAX_HEIGHT_INCHES);
       setHeight(Math.round(totalInches * 2.54));
       return nextFeet;
@@ -686,8 +771,8 @@ const EmbeddedAnthropometryPage = ({ onBack, onContinue, questions = [], initial
     heightInchesTouchLastY.current = null;
   };
 
-  const weightForIndicator = weight == null ? 0 : clamp(weight, 0, 100);
-  const indicatorProgress = weightForIndicator / 100;
+  const weightForIndicator = weight == null ? weightRange.min : clamp(weight, weightRange.min, weightRange.max);
+  const indicatorProgress = (weightForIndicator - weightRange.min) / (weightRange.max - weightRange.min);
   const indicatorAngle = -90 + (indicatorProgress * 180);
 
   const getQuestionText = (keys, hints, fallback) => {
@@ -711,7 +796,7 @@ const EmbeddedAnthropometryPage = ({ onBack, onContinue, questions = [], initial
     onContinue?.({
       height,
       weight,
-      waist: roundToWholeNumber(waist, DEFAULT_CIRCUMFERENCE_INCHES),
+      waist: roundToWholeNumber(waist, DEFAULT_WAIST_IN),
       heightUnit,
       weightUnit,
       waistUnit,
@@ -965,8 +1050,7 @@ const FollowupUnitDropdown = ({ value, options, onChange }) => {
 };
 
 const EmbeddedAnthropometryFollowupPage = ({ onBack, onDone, questions = [], initialValues = {}, categoryHeading = 'Anthropometry' }) => {
-  const [hipSize, setHipSize] = useState(roundToWholeNumber(initialValues?.hipSize, DEFAULT_CIRCUMFERENCE_INCHES));
-  const [bodyFat, setBodyFat] = useState(initialValues?.bodyFat ?? 20);
+  const [hipSize, setHipSize] = useState(roundToWholeNumber(initialValues?.hipSize, DEFAULT_HIP_IN));
   const [hipUnit, setHipUnit] = useState(initialValues?.hipUnit || 'in');
   const [showHipInfoPopup, setShowHipInfoPopup] = useState(false);
   const hipTouchLastX = useRef(null);
@@ -981,8 +1065,7 @@ const EmbeddedAnthropometryFollowupPage = ({ onBack, onDone, questions = [], ini
   );
 
   useEffect(() => {
-    setHipSize(roundToWholeNumber(initialValues?.hipSize, DEFAULT_CIRCUMFERENCE_INCHES));
-    setBodyFat(initialValues?.bodyFat ?? 20);
+    setHipSize(roundToWholeNumber(initialValues?.hipSize, DEFAULT_HIP_IN));
     setHipUnit(
       resolvePreferredUnitOption(
         hipUnitOptions,
@@ -999,7 +1082,7 @@ const EmbeddedAnthropometryFollowupPage = ({ onBack, onDone, questions = [], ini
   }, [hipUnit, hipUnitOptions]);
 
   useEffect(() => {
-    const { min, max, defaultValue } = getCircumferenceRangeForUnit(hipUnit);
+    const { min, max, defaultValue } = getCircumferenceRangeForUnit(hipUnit, 'hip');
     setHipSize((prev) => {
       const safePrev = Number.isFinite(prev) ? prev : defaultValue;
       return clamp(safePrev, min, max);
@@ -1012,7 +1095,7 @@ const EmbeddedAnthropometryFollowupPage = ({ onBack, onDone, questions = [], ini
     e.preventDefault();
     const raw = e.deltaX !== 0 ? e.deltaX : e.deltaY;
     const delta = raw > 0 ? 1 : -1;
-    const { min, max } = getCircumferenceRangeForUnit(hipUnit);
+    const { min, max } = getCircumferenceRangeForUnit(hipUnit, 'hip');
     setHipSize((prev) => clamp(prev + delta, min, max));
   };
 
@@ -1024,7 +1107,7 @@ const EmbeddedAnthropometryFollowupPage = ({ onBack, onDone, questions = [], ini
     const x = e.touches[0].clientX;
     const delta = hipTouchLastX.current - x;
     if (Math.abs(delta) >= 8) {
-      const { min, max } = getCircumferenceRangeForUnit(hipUnit);
+      const { min, max } = getCircumferenceRangeForUnit(hipUnit, 'hip');
       setHipSize((prev) => clamp(prev + Math.sign(delta), min, max));
       hipTouchLastX.current = x;
     }
@@ -1083,29 +1166,6 @@ const EmbeddedAnthropometryFollowupPage = ({ onBack, onDone, questions = [], ini
         <div className="anthropometry-followup-page__arrow-wrap"><AnthropometryTriangleArrow direction="up" /></div>
       </div>
 
-      <p className="anthropometry-followup-page__question anthropometry-followup-page__question--fat">What is you body-fat percent ?</p>
-      <div className="anthropometry-followup-page__box anthropometry-followup-page__fat-box">
-        <div className="anthropometry-followup-page__fat-value">{bodyFat}%</div>
-        <div
-          className="anthropometry-followup-page__fat-slider-wrap"
-          style={{
-            '--fat-progress': (bodyFat - 5) / 65,
-            '--fat-thumb-size': '14px',
-            '--fat-red-edge-offset': '4px',
-          }}
-        >
-          <input
-            className="anthropometry-followup-page__fat-slider"
-            type="range"
-            min="5"
-            max="70"
-            value={bodyFat}
-            onChange={(e) => setBodyFat(Number(e.target.value))}
-            aria-label="Body fat percentage"
-          />
-        </div>
-      </div>
-
       <button type="button" className="anthropometry-followup-page__skip" onClick={() => onDone?.({})}>Skip</button>
       </div>
 
@@ -1114,8 +1174,7 @@ const EmbeddedAnthropometryFollowupPage = ({ onBack, onDone, questions = [], ini
         className="anthropometry-followup-page__done"
         onClick={() => {
           onDone?.({
-            hipSize: roundToWholeNumber(hipSize, DEFAULT_CIRCUMFERENCE_INCHES),
-            bodyFat,
+            hipSize: roundToWholeNumber(hipSize, DEFAULT_HIP_IN),
             hipUnit,
           });
         }}
@@ -1494,36 +1553,174 @@ const isEmptyAnswer = (answer) => {
   return false;
 };
 
-const getOptionDisplayText = (option) => String(
-  option?.display_name ?? option?.label ?? '',
-).trim();
+const getOptionDisplayText = (option) => {
+  if (typeof option === 'string' || typeof option === 'number') {
+    return String(option).trim();
+  }
+  return String(option?.display_name ?? option?.label ?? '').trim();
+};
 
-const getOptionStoredValue = (option) => String(
-  option?.option_value ?? option?.value ?? '',
-).trim();
+const getOptionStoredValue = (option) => {
+  if (typeof option === 'string' || typeof option === 'number') {
+    return String(option).trim();
+  }
+  const fromOptionValue = option?.option_value;
+  if (fromOptionValue != null && String(fromOptionValue).trim() !== '') {
+    return String(fromOptionValue).trim();
+  }
+  const fromValue = option?.value;
+  if (fromValue != null && String(fromValue).trim() !== '') {
+    return String(fromValue).trim();
+  }
+  return '';
+};
+
+/** Last-resort Metsights lifestyle label → option_value when API options are missing on the client. */
+const METSIGHTS_LIFESTYLE_LABEL_TO_KEY = {
+  sitting_hours: {
+    lessthan1hour: '0',
+    '14hours': '1',
+    morethan4hours: '2',
+  },
+  physical_activity_frequency: {
+    rarelyornever: '5',
+    lessthan30minutesaday: '1',
+    '3060minutesaday': '2',
+    morethan60minutesaday: '3',
+  },
+  exercise_frequency_week: {
+    rarelyornever: '0',
+    lessthan1hour: '1',
+    '1to3hours': '2',
+    '13hours': '2',
+    '4to8hours': '3',
+    '48hours': '3',
+    morethan8hours: '4',
+  },
+  exercise_level: {
+    lowintensity: '0',
+    moderateintensity: '1',
+    highintensity: '2',
+  },
+  sleeping_hours: {
+    lessthan5hours: '0',
+    between5to7hours: '1',
+    between57hours: '1',
+    between7to9hours: '2',
+    between79hours: '2',
+    morethan9hours: '3',
+  },
+  alcohol_frequency: {
+    idonotdrinkalcohol: '0',
+    iquitalcohol: '1',
+    '3servingsperweekorless': '2',
+    morethan3servingsperweek: '3',
+    '12timesin3months': '4',
+    '12timesin6months': '5',
+  },
+  tobacco_frequency: {
+    idonotsmoke: '0',
+    iquitsmoking: '1',
+    '1to3timesaweek': '2',
+    '13timesaweek': '2',
+    '5to7timesaweek': '3',
+    '57timesaweek': '3',
+    morethan7timesaweek: '4',
+    '45timesamonth': '5',
+    '12timesamonth': '6',
+  },
+};
+
+const METSIGHTS_LIFESTYLE_LABEL_TO_KEY_BY_ID = {
+  13: METSIGHTS_LIFESTYLE_LABEL_TO_KEY.sitting_hours,
+  14: METSIGHTS_LIFESTYLE_LABEL_TO_KEY.physical_activity_frequency,
+  15: METSIGHTS_LIFESTYLE_LABEL_TO_KEY.exercise_frequency_week,
+  16: METSIGHTS_LIFESTYLE_LABEL_TO_KEY.exercise_level,
+  18: METSIGHTS_LIFESTYLE_LABEL_TO_KEY.sleeping_hours,
+  19: METSIGHTS_LIFESTYLE_LABEL_TO_KEY.alcohol_frequency,
+  20: METSIGHTS_LIFESTYLE_LABEL_TO_KEY.tobacco_frequency,
+};
+
+const looseOptionLookupKey = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const mapOptionLabelToValue = (question, label) => {
   const normalizedLabel = String(label || '').trim();
   if (!normalizedLabel) return '';
 
-  const matchedOption = Array.isArray(question?.options)
-    ? question.options.find((option) => {
-        const displayName = getOptionDisplayText(option);
-        const optionValue = getOptionStoredValue(option);
-        return displayName === normalizedLabel || optionValue === normalizedLabel;
-      })
-    : null;
+  const opts = Array.isArray(question?.options) ? question.options : [];
+  const normalizedLookup = normalizedLabel.toLowerCase();
+  const looseLabel = looseOptionLookupKey(normalizedLabel);
 
-  if (!matchedOption) {
-    return normalizedLabel;
+  if (opts.length > 0) {
+    const matchedOption = opts.find((option) => {
+      const displayName = getOptionDisplayText(option);
+      const optionValue = getOptionStoredValue(option);
+      return displayName === normalizedLabel
+        || optionValue === normalizedLabel
+        || displayName.toLowerCase() === normalizedLookup
+        || optionValue.toLowerCase() === normalizedLookup
+        || (looseLabel && looseOptionLookupKey(displayName) === looseLabel)
+        || (looseLabel && looseOptionLookupKey(optionValue) === looseLabel);
+    });
+
+    if (matchedOption) {
+      const stored = getOptionStoredValue(matchedOption);
+      if (stored) {
+        return stored;
+      }
+    }
   }
 
-  const stored = getOptionStoredValue(matchedOption);
-  if (stored) {
-    return stored;
+  const questionKey = String(question?.question_key || '').trim().toLowerCase();
+  const questionId = Number(question?.question_id || question?.id || 0);
+  const fallbackMap = METSIGHTS_LIFESTYLE_LABEL_TO_KEY[questionKey]
+    || METSIGHTS_LIFESTYLE_LABEL_TO_KEY_BY_ID[questionId];
+  if (fallbackMap && looseLabel && fallbackMap[looseLabel]) {
+    return fallbackMap[looseLabel];
   }
 
-  return getOptionDisplayText(matchedOption) || normalizedLabel;
+  if (opts.length > 0) {
+    const matchedOption = opts.find((option) => {
+      const displayName = getOptionDisplayText(option);
+      return displayName === normalizedLabel
+        || displayName.toLowerCase() === normalizedLookup
+        || (looseLabel && looseOptionLookupKey(displayName) === looseLabel);
+    });
+    if (matchedOption) {
+      return getOptionDisplayText(matchedOption) || normalizedLabel;
+    }
+  }
+
+  return normalizedLabel;
+};
+
+/** Force every choice answer onto questionnaire option_value keys before PUT. */
+const coerceResponsesToOptionKeys = (questions = [], responses = []) => {
+  const byId = new Map();
+  (Array.isArray(questions) ? questions : []).forEach((question) => {
+    const id = Number(question?.question_id || question?.id || 0);
+    if (id > 0 && !byId.has(id)) {
+      byId.set(id, question);
+    }
+  });
+
+  return (Array.isArray(responses) ? responses : [])
+    .map((row) => {
+      const questionId = Number(row?.question_id || row?.questionId || 0);
+      if (questionId <= 0) {
+        return null;
+      }
+      const question = byId.get(questionId);
+      if (!question) {
+        const answer = row?.answer;
+        if (isEmptyAnswer(answer)) {
+          return null;
+        }
+        return { question_id: questionId, answer };
+      }
+      return buildResponseItem(question, row?.answer);
+    })
+    .filter(Boolean);
 };
 
 const mapOptionValueToLabel = (question, value) => {
@@ -1596,9 +1793,10 @@ const toSelectionArray = (question, rawAnswer) => {
     ? (Array.isArray(rawAnswer) ? rawAnswer : [rawAnswer])
     : [Array.isArray(rawAnswer) ? rawAnswer[0] : rawAnswer];
 
+  // Keep option keys (option_value) in selection state — never display labels.
   return [...new Set(
     values
-      .map((value) => mapOptionValueToLabel(question, value))
+      .map((value) => mapOptionLabelToValue(question, value))
       .filter((value) => !isEmptyAnswer(value))
   )];
 };
@@ -1788,7 +1986,6 @@ const buildAnthropometryInitialValuesFromResponses = (questions = [], responses 
   const weightAnswer = getAnswer(['weight'], ['weight', 'body weight']);
   const waistAnswer = getAnswer(['waist_circumference', 'waist'], ['waist']);
   const hipAnswer = getAnswer(['hip_circumference', 'hip_size', 'hip'], ['hip']);
-  const bodyFatAnswer = getAnswer(['body_fat_percentage', 'body_fat', 'fat_percentage'], ['body fat', 'bodyfat']);
   const heightUnitAnswer = getAnswer(['height_unit', 'heightunit'], ['height unit']);
   const weightUnitAnswer = getAnswer(['weight_unit', 'weightunit'], ['weight unit']);
   const waistUnitAnswer = getAnswer(['waist_unit', 'waistunit', 'waist_circumference_unit'], ['waist unit']);
@@ -1818,9 +2015,8 @@ const buildAnthropometryInitialValuesFromResponses = (questions = [], responses 
 
   if (normalizedHeightInCm != null) primary.height = roundToWholeNumber(normalizedHeightInCm, DEFAULT_HEIGHT_CM);
   if (weightAnswer.numericValue != null) primary.weight = weightAnswer.numericValue;
-  if (waistAnswer.numericValue != null) primary.waist = roundToWholeNumber(waistAnswer.numericValue, DEFAULT_CIRCUMFERENCE_INCHES);
-  if (hipAnswer.numericValue != null) followup.hipSize = roundToWholeNumber(hipAnswer.numericValue, DEFAULT_CIRCUMFERENCE_INCHES);
-  if (bodyFatAnswer.numericValue != null) followup.bodyFat = bodyFatAnswer.numericValue;
+  if (waistAnswer.numericValue != null) primary.waist = roundToWholeNumber(waistAnswer.numericValue, DEFAULT_WAIST_IN);
+  if (hipAnswer.numericValue != null) followup.hipSize = roundToWholeNumber(hipAnswer.numericValue, DEFAULT_HIP_IN);
 
   if (heightUnit) primary.heightUnit = heightUnit;
   if (weightUnit) primary.weightUnit = weightUnit;
@@ -2528,12 +2724,6 @@ const buildAnthropometryResponses = (questions = [], primaryValues = {}, followu
       value: mergedValues.hipSize,
       unitLabel: mergedValues.hipUnit,
     },
-    {
-      aliases: ['body_fat_percentage', 'body_fat', 'fat_percentage'],
-      textHints: ['body fat', 'bodyfat'],
-      value: mergedValues.bodyFat,
-      unitLabel: '%',
-    },
   ];
 
   return fieldMap
@@ -2588,6 +2778,209 @@ const buildVitalsResponses = (questions = [], values = {}) => {
       return buildScaleResponseItem(question, value, defaultUnitLabel);
     })
     .filter(Boolean);
+};
+
+const isMetsightsScaleAnswerComplete = (answer) => {
+  if (answer == null || typeof answer !== 'object' || Array.isArray(answer)) {
+    return false;
+  }
+  const rawValue = answer.value ?? answer.numeric ?? answer.amount;
+  if (rawValue == null || rawValue === '') {
+    return false;
+  }
+  const unit = answer.unit ?? answer.unit_code ?? answer.unitCode;
+  return unit != null && String(unit).trim() !== '';
+};
+
+const getAnswerForRouteCompletion = (question, rawResponses = []) => {
+  const inline = question?.answer
+    ?? question?.response
+    ?? question?.value
+    ?? question?.selected_option
+    ?? question?.selected_options
+    ?? question?.user_answer
+    ?? question?.user_response
+    ?? question?.answers;
+  if (!isEmptyAnswer(inline)) {
+    return inline;
+  }
+  return getResponseAnswerForQuestion(question, rawResponses);
+};
+
+const questionBlocksHealthAssessmentRoute = (question, rawResponses = []) => {
+  if (!question || typeof question !== 'object') {
+    return false;
+  }
+  if (question.is_read_only || question.is_visible === false) {
+    return false;
+  }
+
+  const answer = getAnswerForRouteCompletion(question, rawResponses);
+  if (isEmptyAnswer(answer)) {
+    return true;
+  }
+
+  const qtype = String(question?.question_type || question?.type || '').trim().toLowerCase();
+  if (qtype === 'scale' || (typeof answer === 'object' && answer !== null && !Array.isArray(answer))) {
+    return !isMetsightsScaleAnswerComplete(answer);
+  }
+
+  return false;
+};
+
+const isAnthropometryPrimaryQuestionForRoute = (question) => {
+  const k = String(question?.question_key || '').toLowerCase();
+  const t = String(question?.question_text || '').toLowerCase();
+  if (k.includes('hip') || t.includes('hip size')) {
+    return false;
+  }
+  if (t.includes('body fat') || t.includes('body-fat') || k.includes('body_fat') || k.includes('fat_percent')) {
+    return false;
+  }
+  return k.includes('height') || k.includes('weight') || k.includes('waist') || t.includes('waist');
+};
+
+const isAnthropometryFollowupQuestionForRoute = (question) => {
+  const k = String(question?.question_key || '').toLowerCase();
+  const t = String(question?.question_text || '').toLowerCase();
+  return k.includes('hip') || t.includes('hip size');
+};
+
+const cardKeyForHealthAssessmentQuestion = (question) => (
+  String(question?.question_key || `question-${question?.question_id || question?.id || ''}`)
+);
+
+const isFamilyMedicationSkippedForRoute = (allQuestions, rawResponses, question) => {
+  const cards = toFamilyApiCards(allQuestions);
+  const { diagnosedKey, medicationKey } = findFamilyHistoryCardKeys(cards);
+  if (!medicationKey || !diagnosedKey) {
+    return false;
+  }
+  if (String(medicationKey) !== cardKeyForHealthAssessmentQuestion(question)) {
+    return false;
+  }
+  const selections = buildSelectionStateFromResponses(allQuestions, rawResponses);
+  const diagnosedSel = Array.isArray(selections[diagnosedKey]) ? selections[diagnosedKey] : [];
+  return diagnosedSel.length > 0 && diagnosedSel.every((item) => isNoneOptionLabel(item));
+};
+
+const isLifestyleWellnessPrioritiesQuestionForRoute = (question) => {
+  const text = String(question?.question_text || '').toLowerCase();
+  const key = String(question?.question_key || '').toLowerCase();
+  return (
+    key.includes('wellness_priorities')
+    || key.includes('wellness-priorities')
+    || key.includes('health_wellness')
+    || (text.includes('wellness') && text.includes('priorit'))
+    || (text.includes('health') && text.includes('priorit'))
+  );
+};
+
+const isQuestionFilledForHealthAssessmentRoute = (
+  routeId,
+  question,
+  allQuestions,
+  rawResponses,
+  selections,
+) => {
+  if (isWalkingDurationLifestyleQuestion(question)) {
+    const key = question?.question_key || `question-${question?.question_id || question?.id || ''}`;
+    const wheel = readWalkingWheelFromSelections(selections, key);
+    if (wheel && Number.isFinite(Number(wheel.value)) && String(wheel.unitLabel || '').trim()) {
+      return true;
+    }
+  }
+
+  if (isLifestyleWellnessPrioritiesQuestionForRoute(question)) {
+    const answer = getAnswerForRouteCompletion(question, rawResponses);
+    const count = Array.isArray(answer)
+      ? answer.length
+      : (typeof answer === 'string' || typeof answer === 'number') && String(answer).trim()
+        ? 1
+        : 0;
+    return count >= 1;
+  }
+
+  const mappedOther = findMappedOtherTextQuestion(allQuestions, question);
+  if (mappedOther) {
+    const parentAnswer = getAnswerForRouteCompletion(question, rawResponses);
+    const selected = Array.isArray(parentAnswer) ? parentAnswer : [parentAnswer];
+    const hasOther = selected.some((value) => isOtherOptionLabel(value));
+    if (hasOther) {
+      const otherAnswer = getAnswerForRouteCompletion(mappedOther, rawResponses);
+      if (isEmptyAnswer(otherAnswer)) {
+        return false;
+      }
+    }
+  }
+
+  if (routeId === 'family-history') {
+    if (!questionBlocksHealthAssessmentRoute(question, rawResponses)) {
+      return true;
+    }
+    return isFamilyMedicationSkippedForRoute(allQuestions, rawResponses, question);
+  }
+
+  return !questionBlocksHealthAssessmentRoute(question, rawResponses);
+};
+
+const isHealthAssessmentRouteFilled = (
+  routeId,
+  {
+    questions = [],
+    responses = [],
+    preferences = {},
+    anthropometryPrimary = {},
+    anthropometryFollowup = {},
+    vitalsValues = {},
+  } = {},
+) => {
+  if (routeId === 'vitals') {
+    const systolic = normalizeStoredVitalReading(vitalsValues?.systolic);
+    const diastolic = normalizeStoredVitalReading(vitalsValues?.diastolic);
+    if (systolic != null && diastolic != null) {
+      return true;
+    }
+
+    const visibleVitals = (Array.isArray(questions) ? questions : [])
+      .filter((question) => question?.is_visible !== false && !question?.is_read_only);
+    if (visibleVitals.length === 0) {
+      return false;
+    }
+    return visibleVitals.every((question) => !questionBlocksHealthAssessmentRoute(question, responses));
+  }
+
+  if (routeId === 'anthropometry') {
+    const built = buildAnthropometryResponses(questions, anthropometryPrimary, anthropometryFollowup);
+    const rawResponses = built.length > 0 ? built : responses;
+    const primaryQuestions = (Array.isArray(questions) ? questions : [])
+      .filter(isAnthropometryPrimaryQuestionForRoute);
+    const followupQuestions = (Array.isArray(questions) ? questions : [])
+      .filter(isAnthropometryFollowupQuestionForRoute);
+    const primaryComplete = primaryQuestions.length > 0
+      && primaryQuestions.every((question) => !questionBlocksHealthAssessmentRoute(question, rawResponses));
+    const followupComplete = followupQuestions.length === 0
+      || followupQuestions.every((question) => !questionBlocksHealthAssessmentRoute(question, rawResponses));
+    return primaryComplete && followupComplete;
+  }
+
+  const list = Array.isArray(questions) ? questions : [];
+  if (list.length === 0) {
+    return false;
+  }
+
+  const rawResponses = Array.isArray(responses) ? responses : [];
+  const selections = buildSelectionStateFromResponses(list, rawResponses);
+  const visibleQuestions = computeQuestionsWithVisibility(list, { selections, preferences })
+    .filter((question) => question.is_visible !== false && !question.is_read_only);
+
+  if (visibleQuestions.length === 0) {
+    return false;
+  }
+
+  return visibleQuestions.every((question) => (
+    isQuestionFilledForHealthAssessmentRoute(routeId, question, list, rawResponses, selections)
+  ));
 };
 
 /** Keeps card index on the same question when visibility removes cards; prunes hidden answers. */
@@ -3227,6 +3620,18 @@ const lifestyleFullWidthByQuestionKey = {
   ]),
 };
 
+const resolveOptionChipValue = (option, label) => {
+  const fromOptionValue = option?.option_value;
+  if (fromOptionValue != null && String(fromOptionValue).trim() !== '') {
+    return String(fromOptionValue).trim();
+  }
+  const fromValue = option?.value;
+  if (fromValue != null && String(fromValue).trim() !== '') {
+    return String(fromValue).trim();
+  }
+  return String(label || '').trim();
+};
+
 const toLifestyleApiCards = (questions = []) => {
   return questions
     .filter((question) => question?.is_visible !== false)
@@ -3237,12 +3642,14 @@ const toLifestyleApiCards = (questions = []) => {
     const isTextInput = isTextQuestionWithoutOptions(question);
     const options = Array.isArray(question?.options)
       ? [...new Map(question.options.map((option) => {
-          const label = option?.display_name || option?.option_value || '';
-          return [label, {
-            label,
-            fullWidth: lifestyleFullWidthByQuestionKey[key]?.has(label) || shouldUseFullWidthOption(label),
+          const label = String(option?.display_name || option?.option_value || option?.label || '').trim();
+          const value = resolveOptionChipValue(option, label);
+          return [value || label, {
+            label: label || value,
+            value: value || label,
+            fullWidth: lifestyleFullWidthByQuestionKey[key]?.has(label) || shouldUseFullWidthOption(label || value),
           }];
-        })).values()].filter((option) => option.label)
+        })).values()].filter((option) => option.label || option.value)
       : [];
 
     const normalizedTitle = String(question?.question_text || '').toLowerCase();
@@ -3458,7 +3865,9 @@ const EmbeddedLifestyleHabitsPage = ({
   ]);
 
   const chipClass = (option) => {
-    const selected = activeSelections.includes(option.label);
+    const token = String(option?.value || option?.label || '').trim();
+    const selected = activeSelections.includes(token)
+      || activeSelections.includes(String(option?.label || '').trim());
     const shouldFill = option.fullWidth || shouldUseFullWidthOption(option.label);
     return `lifestyle-habits-page__chip ${selected ? 'lifestyle-habits-page__chip--selected' : ''} ${shouldFill ? 'lifestyle-habits-page__chip--full' : ''}`;
   };
@@ -3525,24 +3934,28 @@ const EmbeddedLifestyleHabitsPage = ({
     }
   };
 
-  const handleChipClick = (optionLabel) => {
+  const handleChipClick = (option) => {
+    const optionToken = String(option?.value || option?.label || '').trim();
+    if (!optionToken) {
+      return;
+    }
     setSelections((prev) => {
       const current = prev[activeCard.key] || [];
 
       if (!activeCard.multi) {
         return {
           ...prev,
-          [activeCard.key]: [optionLabel],
+          [activeCard.key]: [optionToken],
         };
       }
 
-      const exists = current.includes(optionLabel);
+      const exists = current.includes(optionToken);
       let next;
 
       if (exists) {
-        next = current.filter((item) => item !== optionLabel);
+        next = current.filter((item) => item !== optionToken);
       } else {
-        next = [...current, optionLabel];
+        next = [...current, optionToken];
       }
 
       if (activeCard.maxSelections && next.length > activeCard.maxSelections) {
@@ -3676,13 +4089,15 @@ const EmbeddedLifestyleHabitsPage = ({
           ) : (
             <div className={`lifestyle-habits-page__chips ${activeCard.multi ? 'lifestyle-habits-page__chips--multi' : ''}`}>
               {activeCard.options.map((option) => {
-                const selected = activeSelections.includes(option.label);
+                const optionToken = String(option?.value || option?.label || '').trim();
+                const selected = activeSelections.includes(optionToken)
+                  || activeSelections.includes(String(option?.label || '').trim());
                 return (
                   <button
-                    key={option.label}
+                    key={optionToken || option.label}
                     type="button"
                     className={chipClass(option)}
-                    onClick={() => handleChipClick(option.label)}
+                    onClick={() => handleChipClick(option)}
                   >
                     {activeCard.multi && selected ? (
                       <img src={tickIcon} alt="" aria-hidden="true" className="lifestyle-habits-page__tick" />
@@ -4112,12 +4527,14 @@ const toNutritionApiCards = (questions = []) => {
     const isTextInput = isTextQuestionWithoutOptions(question);
     const options = Array.isArray(question?.options)
       ? [...new Map(question.options.map((option) => {
-          const label = option?.display_name || option?.option_value || '';
-          return [label, {
-            label,
-            fullWidth: nutritionFullWidthByQuestionKey[key]?.has(label) || shouldUseFullWidthOption(label),
+          const label = String(option?.display_name || option?.option_value || option?.label || '').trim();
+          const value = resolveOptionChipValue(option, label);
+          return [value || label, {
+            label: label || value,
+            value: value || label,
+            fullWidth: nutritionFullWidthByQuestionKey[key]?.has(label) || shouldUseFullWidthOption(label || value),
           }];
-        })).values()].filter((option) => option.label)
+        })).values()].filter((option) => option.label || option.value)
       : [];
 
     let helper = nutritionHelperByQuestionKey[key] || '';
@@ -4266,7 +4683,9 @@ const EmbeddedNutritionLogPage = ({
   ]);
 
   const chipClass = (option) => {
-    const selected = activeSelections.includes(option.label);
+    const token = String(option?.value || option?.label || '').trim();
+    const selected = activeSelections.includes(token)
+      || activeSelections.includes(String(option?.label || '').trim());
     const shouldFill = option.fullWidth || shouldUseFullWidthOption(option.label);
     return `nutrition-log-page__chip ${selected ? 'nutrition-log-page__chip--selected' : ''} ${shouldFill ? 'nutrition-log-page__chip--full' : ''}`;
   };
@@ -4333,27 +4752,32 @@ const EmbeddedNutritionLogPage = ({
     }
   };
 
-  const handleChipClick = (optionLabel) => {
+  const handleChipClick = (option) => {
+    const optionToken = String(option?.value || option?.label || '').trim();
+    if (!optionToken) {
+      return;
+    }
+    const optionIsNone = isNoneOptionLabel(optionToken) || isNoneOptionLabel(option?.label);
     setSelections((prev) => {
       const current = prev[activeCard.key] || [];
 
       if (!activeCard.multi) {
         return {
           ...prev,
-          [activeCard.key]: [optionLabel],
+          [activeCard.key]: [optionToken],
         };
       }
 
-      if (optionLabel === 'None') {
+      if (optionIsNone) {
         return {
           ...prev,
-          [activeCard.key]: ['None'],
+          [activeCard.key]: [optionToken],
         };
       }
 
-      const withoutNone = current.filter((item) => item !== 'None');
-      const exists = withoutNone.includes(optionLabel);
-      const next = exists ? withoutNone.filter((item) => item !== optionLabel) : [...withoutNone, optionLabel];
+      const withoutNone = current.filter((item) => !isNoneOptionLabel(item));
+      const exists = withoutNone.includes(optionToken);
+      const next = exists ? withoutNone.filter((item) => item !== optionToken) : [...withoutNone, optionToken];
 
       const nextState = {
         ...prev,
@@ -4451,13 +4875,15 @@ const EmbeddedNutritionLogPage = ({
           ) : (
             <div className={`nutrition-log-page__chips ${activeCard.multi ? 'nutrition-log-page__chips--multi' : ''}`}>
               {activeCardVisibleOptions.map((option) => {
-                const selected = activeSelections.includes(option.label);
+                const optionToken = String(option?.value || option?.label || '').trim();
+                const selected = activeSelections.includes(optionToken)
+                  || activeSelections.includes(String(option?.label || '').trim());
                 return (
                   <button
-                    key={option.label}
+                    key={optionToken || option.label}
                     type="button"
                     className={chipClass(option)}
-                    onClick={() => handleChipClick(option.label)}
+                    onClick={() => handleChipClick(option)}
                   >
                     {activeCard.multi && selected ? (
                       <img src={tickIcon} alt="" aria-hidden="true" className="nutrition-log-page__tick" />
@@ -4675,15 +5101,12 @@ const EmbeddedVitalsPage = ({ onBack, onDone, questions = [], initialValues = {}
 };
 
 const defaultSteps = [
-  { id: 'anthropometry', label: 'Anthropometry', detail: 'Track your height, weight & BMI', icon: ques1Icon, side: 'center' },
   { id: 'family-history', label: 'Family\nHistory', detail: 'Record hereditary health conditions', icon: ques2Icon, side: 'left' },
   { id: 'lifestyle-habits', label: 'Lifestyle &\nHabits', detail: 'Your daily routine & activities', icon: ques3Icon, side: 'right' },
   { id: 'nutrition-log', label: 'Nutrition\nLog', detail: 'Monitor your dietary intake', icon: ques4Icon, side: 'left' },
+  { id: 'anthropometry', label: 'Anthropometry', detail: 'Track your height, weight & BMI', icon: ques1Icon, side: 'center' },
   { id: 'vitals', label: 'Vitals', detail: 'Blood pressure & more', icon: ques5Icon, side: 'center' },
 ];
-
-const DOT_LEVELS = [1, 2, 3];
-const SEGMENT_GLOW_DOT_LEVELS = [0, 1, 2, 3];
 
 const stepMetaByRoute = {
   anthropometry: { icon: ques1Icon, side: 'center', detail: 'Track your height, weight & BMI' },
@@ -4693,32 +5116,8 @@ const stepMetaByRoute = {
   vitals: { icon: ques5Icon, side: 'center', detail: 'Blood pressure & more' },
 };
 
-const getCirclePositionStyle = (side, index) => {
-  const y = `var(--y${index})`;
-  if (side === 'left') {
-    return { top: y, left: 'calc(50% - var(--side-offset))' };
-  }
-  if (side === 'right') {
-    return { top: y, left: 'calc(50% + var(--side-offset))' };
-  }
-  return { top: y, left: '50%' };
-};
-
-const getPillPositionStyle = () => ({
-  top: '0',
-  left: '50%',
-});
-
-const formatTimelineStepLabel = (label) => {
-  const words = String(label || '').trim().split(/\s+/).filter(Boolean);
-  if (words.length <= 2) return String(label || '');
-  return `${words.slice(0, 2).join(' ')}\n${words.slice(2).join(' ')}`;
-};
-
 const HealthAssessmentPage = ({
   progress = 0,
-  expandedStep = null,
-  onExpandStep,
   onBack,
   steps = [],
   questionsByRouteId = {},
@@ -4726,6 +5125,7 @@ const HealthAssessmentPage = ({
   onStepComplete,
   onStepDraftSave,
   onAssessmentSubmit,
+  isB2b = false,
 }) => {
   const [questionnairePreferences, setQuestionnairePreferences] = useState({});
   const [activeSubPage, setActiveSubPage] = useState(null);
@@ -4759,14 +5159,20 @@ const HealthAssessmentPage = ({
   }, []);
 
   const visibleQuestionsByRoute = useMemo(() => {
-    const routes = ['anthropometry', 'family-history', 'lifestyle-habits', 'nutrition-log', 'vitals'];
+    const routes = isB2b
+      ? ['family-history', 'lifestyle-habits', 'nutrition-log', 'anthropometry']
+      : ['family-history', 'lifestyle-habits', 'nutrition-log', 'anthropometry', 'vitals'];
     return routes.reduce((acc, routeId) => {
       const qs = questionsByRouteId[routeId] || [];
       acc[routeId] = computeQuestionsWithVisibility(qs, { preferences: questionnairePreferences })
         .filter((q) => q.is_visible !== false);
       return acc;
     }, {});
-  }, [questionsByRouteId, questionnairePreferences]);
+  }, [questionsByRouteId, questionnairePreferences, isB2b]);
+
+  const hubSteps = useMemo(() => (
+    isB2b ? defaultSteps.filter((step) => step.id !== 'vitals') : defaultSteps
+  ), [isB2b]);
 
   const anthropometryInitialValues = useMemo(() => {
     return buildAnthropometryInitialValuesFromResponses(
@@ -4822,7 +5228,7 @@ const HealthAssessmentPage = ({
     vitalsInitialValues,
   ]);
 
-  const resolvedSteps = defaultSteps.map((defaultStep) => {
+  const resolvedSteps = hubSteps.map((defaultStep) => {
     const matchedStep = Array.isArray(steps)
       ? steps.find((step) => step?.routeId === defaultStep.id || step?.id === defaultStep.id)
       : null;
@@ -4839,7 +5245,9 @@ const HealthAssessmentPage = ({
 
   const allCategoriesCompleteFromApi = Array.isArray(steps)
     && steps.length > 0
-    && steps.every((step) => String(step?.status || '').trim().toLowerCase() === 'complete');
+    && steps
+      .filter((step) => !isB2b || step?.routeId !== 'vitals')
+      .every((step) => String(step?.status || '').trim().toLowerCase() === 'complete');
 
   const optimisticNutritionLogDraft = useMemo(() => {
     const responses = initialResponsesByRoute['nutrition-log'];
@@ -4897,15 +5305,14 @@ const HealthAssessmentPage = ({
 
   const canOpenAllSteps = !questionnaireSubmitLocked
     && (allCategoriesCompleteFromApi || nutritionLogSubmittedUnlock);
-  const effectiveProgress = canOpenAllSteps ? resolvedSteps.length : progress;
-  const activeIndex = effectiveProgress < resolvedSteps.length ? effectiveProgress : -1;
-  const focusedIndex = expandedStep != null ? expandedStep : activeIndex;
-  const showPill = focusedIndex !== -1 && expandedStep === focusedIndex;
-  const isEditMode = canOpenAllSteps;
-  const activeY = focusedIndex !== -1 ? `var(--y${focusedIndex})` : null;
-  const lineEndY = effectiveProgress >= 4 ? 'var(--line-bottom)' : `var(--y${Math.min(effectiveProgress, 4)})`;
-  const activeConnectorHalfHeight = showPill ? '44px' : 'var(--node-radius)';
-  const hideMiddleDotAtActivePill = showPill && focusedIndex >= 1 && focusedIndex <= 3;
+
+  const [hubMode, setHubMode] = useState('intro');
+  const [hubVariant, setHubVariant] = useState('anthropometry');
+  const [isStartingAssessment, setIsStartingAssessment] = useState(false);
+  const [isSubmittingFinal, setIsSubmittingFinal] = useState(false);
+  const [loadingCategoryId, setLoadingCategoryId] = useState(null);
+  const [familyHistoryCompletedLocally, setFamilyHistoryCompletedLocally] = useState(false);
+  const didSeedHubRef = useRef(false);
 
   const stepRouteStatusByRouteId = useMemo(() => {
     const map = Object.create(null);
@@ -4919,415 +5326,273 @@ const HealthAssessmentPage = ({
     return map;
   }, [steps]);
 
-  const stepHasResumableWork = (routeId) => {
-    const rid = String(routeId || '');
-    const batch = initialResponsesByRoute[rid];
-    if (Array.isArray(batch) && batch.length > 0) {
-      return true;
-    }
-    const st = stepRouteStatusByRouteId[rid];
-    return st === 'complete' || st === 'in_progress';
-  };
+  const hubCategories = useMemo(() => {
+    return resolvedSteps.map((step, index) => {
+      const matched = Array.isArray(steps)
+        ? steps.find((s) => s?.routeId === step.id || s?.id === step.id)
+        : null;
+      const categoryId = Number(matched?.category_id) || index + 1;
+      return {
+        id: categoryId,
+        category_id: categoryId,
+        category_key: HA_ROUTE_CATEGORY_KEY[step.id] || step.id,
+        display_name: String(step.label || '').replace(/\n/g, ' '),
+        status: matched?.status,
+        routeId: step.id,
+      };
+    });
+  }, [resolvedSteps, steps]);
 
-  /** Linear completed steps, full-assessment edit mode, or any section with autosaved / in-progress / complete status on the server. */
-  const canNavigateToTimelineStep = (index) => {
-    if (canOpenAllSteps) {
-      return true;
-    }
-    if (index < effectiveProgress) {
-      return true;
-    }
-    const routeId = resolvedSteps[index]?.id;
-    if (!routeId) {
-      return false;
-    }
-    return stepHasResumableWork(routeId);
-  };
+  const filledRouteIds = useMemo(() => (
+    hubCategories
+      .filter((category) => {
+        const routeId = category.routeId;
+        if (isB2b && routeId === 'vitals') {
+          return false;
+        }
+        if (routeId === 'family-history' && familyHistoryCompletedLocally) {
+          return true;
+        }
+        if (String(category.status || '').trim().toLowerCase() === 'complete') {
+          return true;
+        }
+        return isHealthAssessmentRouteFilled(routeId, {
+          questions: questionsByRouteId[routeId] || [],
+          responses: initialResponsesByRoute[routeId] || [],
+          preferences: questionnairePreferences,
+          anthropometryPrimary: anthropometryPrimaryValues,
+          anthropometryFollowup: anthropometryFollowupValues,
+          vitalsValues,
+        });
+      })
+      .map((category) => category.routeId)
+  ), [
+    hubCategories,
+    isB2b,
+    familyHistoryCompletedLocally,
+    questionsByRouteId,
+    initialResponsesByRoute,
+    questionnairePreferences,
+    anthropometryPrimaryValues,
+    anthropometryFollowupValues,
+    vitalsValues,
+  ]);
 
-  const isCompleted = (index) => index < effectiveProgress;
-  /** Match traversable steps: linear done, full edit mode, or any saved / in-progress / complete section so the ring reads as “done enough to open”. */
-  const stepShowsCompletedRing = (index) => {
-    if (canOpenAllSteps) {
-      return true;
-    }
-    const routeId = resolvedSteps[index]?.id;
-    if (!routeId) {
-      return isCompleted(index);
-    }
-    return isCompleted(index) || stepHasResumableWork(routeId);
-  };
+  const completedCategoryIds = useMemo(() => (
+    hubCategories
+      .filter((category) => filledRouteIds.includes(category.routeId))
+      .map((category) => Number(category.category_id))
+  ), [hubCategories, filledRouteIds]);
+
+  const isRouteCompleted = (routeId) => filledRouteIds.includes(routeId);
+
+  const firstIncompleteRouteId = useMemo(() => {
+    const next = hubCategories.find((category) => !filledRouteIds.includes(category.routeId));
+    return next?.routeId || null;
+  }, [hubCategories, filledRouteIds]);
+
   useEffect(() => {
-    if (activeIndex === -1 || activeSubPage) {
+    if (activeSubPage) {
       return;
     }
 
-    if (expandedStep != null) {
+    // Wait until category status is available (or clearly empty) before choosing intro vs hub.
+    const hasApiStatus = Array.isArray(steps) && steps.some((step) => step?.status != null || step?.category_id != null);
+    if (!hasApiStatus && Number(progress || 0) === 0 && !canOpenAllSteps) {
+      setHubMode('intro');
       return;
     }
 
-    const timer = setTimeout(() => {
-      onExpandStep?.(activeIndex);
-    }, 240);
+    if (filledRouteIds.length === 0) {
+      if (!didSeedHubRef.current) {
+        didSeedHubRef.current = true;
+        setHubMode('intro');
+      }
+      return;
+    }
 
-    return () => clearTimeout(timer);
-  }, [activeIndex, activeSubPage, expandedStep, onExpandStep]);
+    const lastFilled = resolvedSteps
+      .filter((step) => filledRouteIds.includes(step.id))
+      .at(-1);
+    setHubVariant(HA_ROUTE_HUB_VARIANT[lastFilled?.id] || 'anthropometry');
+    if (!didSeedHubRef.current || hubMode === 'intro') {
+      setHubMode('section-complete');
+    }
+    didSeedHubRef.current = true;
+  }, [
+    activeSubPage,
+    canOpenAllSteps,
+    filledRouteIds,
+    hubMode,
+    progress,
+    resolvedSteps,
+    steps,
+  ]);
 
-  if (activeSubPage === 'anthropometry' && !showFollowup) {
+  const openRoute = (routeId) => {
+    if (!routeId || (isB2b && routeId === 'vitals')) {
+      return;
+    }
+    const category = hubCategories.find((item) => item.routeId === routeId);
+    if (category) {
+      setLoadingCategoryId(Number(category.category_id));
+    }
+    setActiveSubPage(routeId);
+    setLoadingCategoryId(null);
+  };
+
+  const handleSelectHubCategory = (category) => {
+    const routeId = category?.routeId
+      || hubCategories.find((item) => Number(item.category_id) === Number(category?.category_id))?.routeId;
+    openRoute(routeId);
+  };
+
+  const handleFinalContinue = async () => {
+    if (isSubmittingFinal || questionnaireSubmitLocked) {
+      return;
+    }
+    setIsSubmittingFinal(true);
+    try {
+      await onAssessmentSubmit?.();
+      setQuestionnaireSubmitLocked(true);
+    } catch (error) {
+      console.error('Failed to submit assessment:', error);
+    } finally {
+      setIsSubmittingFinal(false);
+    }
+  };
+
+  if (activeSubPage) {
+    const matchedCategory = Array.isArray(steps)
+      ? steps.find((step) => step?.routeId === activeSubPage || step?.id === activeSubPage)
+      : null;
+    const assessmentInstanceId = Number(matchedCategory?.assessment_instance_id || 0);
+    const categoryId = Number(matchedCategory?.category_id || 0);
+    const questionsForRoute = questionsByRouteId[activeSubPage]
+      || visibleQuestionsByRoute[activeSubPage]
+      || [];
+
     return (
-      <EmbeddedAnthropometryPage
-        questions={visibleQuestionsByRoute.anthropometry || []}
-        initialValues={anthropometryPrimaryValues}
-        onBack={() => setActiveSubPage(null)}
-        onContinue={(values) => {
-          setAnthropometryPrimaryValues(values || {});
-          setShowFollowup(true);
-        }}
-      />
-    );
-  }
-
-  if (activeSubPage === 'anthropometry' && showFollowup) {
-    return (
-      <EmbeddedAnthropometryFollowupPage
-        questions={visibleQuestionsByRoute.anthropometry || []}
-        initialValues={anthropometryFollowupValues}
-        onBack={() => setShowFollowup(false)}
-        onDone={(followupValues) => {
-          setAnthropometryFollowupValues(followupValues || {});
-          const anthropometryQuestions = visibleQuestionsByRoute.anthropometry || [];
-          const responses = buildAnthropometryResponses(
-            anthropometryQuestions,
-            anthropometryPrimaryValues,
-            followupValues || {}
-          );
-
+      <HealthAssessmentScenario2Category
+        routeId={activeSubPage}
+        questions={questionsForRoute}
+        draftResponses={initialResponsesByRoute[activeSubPage] || []}
+        assessmentInstanceId={assessmentInstanceId}
+        categoryId={categoryId}
+        anthropometryPrimary={anthropometryPrimaryValues}
+        anthropometryFollowup={anthropometryFollowupValues}
+        vitalsInitial={vitalsValues}
+        buildAnthropometryResponses={buildAnthropometryResponses}
+        buildVitalsResponses={buildVitalsResponses}
+        onBack={() => {
           setShowFollowup(false);
           setActiveSubPage(null);
-          onStepComplete?.('anthropometry', responses);
+          setHubMode(filledRouteIds.length > 0 ? 'section-complete' : 'intro');
         }}
-      />
-    );
-  }
-
-  if (activeSubPage === 'family-history') {
-    return (
-      <EmbeddedFamilyHistoryPage
-        questions={questionsByRouteId['family-history'] || []}
-        questionnairePreferences={questionnairePreferences}
-        initialSelections={familyHistorySelections}
-        onBack={() => setActiveSubPage(null)}
-        onDraftSave={(selections) => {
-          const safeSelections = selections || {};
-          const responses = buildResponsesFromSelections(
-            questionsByRouteId['family-history'] || [],
-            safeSelections,
-            questionnairePreferences,
-          );
-
-          onStepDraftSave?.('family-history', responses);
+        onStepDraftSave={(routeId, responses) => {
+          onStepDraftSave?.(routeId, responses);
         }}
-        onDone={(selections) => {
-          setFamilyHistorySelections(selections || {});
-          const responses = buildResponsesFromSelections(
-            questionsByRouteId['family-history'] || [],
-            selections || {},
-            questionnairePreferences,
-          );
+        onStepComplete={async (routeId, responses, meta) => {
+          if (routeId === 'anthropometry' && meta?.primary) {
+            setAnthropometryPrimaryValues(meta.primary || {});
+            setAnthropometryFollowupValues(meta.followup || {});
+          }
+          if (routeId === 'vitals' && meta?.vitals) {
+            setVitalsValues({
+              systolic: normalizeStoredVitalReading(meta.vitals?.systolic),
+              diastolic: normalizeStoredVitalReading(meta.vitals?.diastolic),
+            });
+          }
+          if (routeId === 'nutrition-log') {
+            setHasNutritionLogSubmittedDraft(true);
+          }
+          if (routeId === 'family-history') {
+            setFamilyHistoryCompletedLocally(true);
+          }
 
+          setHubVariant(HA_ROUTE_HUB_VARIANT[routeId] || 'anthropometry');
+          setHubMode('section-complete');
+          setShowFollowup(false);
           setActiveSubPage(null);
-          onStepComplete?.('family-history', responses);
+          await onStepComplete?.(routeId, responses);
         }}
       />
     );
   }
 
-  if (activeSubPage === 'lifestyle-habits') {
-    return (
-      <EmbeddedLifestyleHabitsPage
-        questions={questionsByRouteId['lifestyle-habits'] || []}
-        questionnairePreferences={questionnairePreferences}
-        initialSelections={lifestyleHabitsSelections}
-        onBack={() => setActiveSubPage(null)}
-        onDraftSave={(selections) => {
-          const safeSelections = selections || {};
-          const responses = buildResponsesFromSelections(
-            questionsByRouteId['lifestyle-habits'] || [],
-            safeSelections,
-            questionnairePreferences,
-          );
-
-          onStepDraftSave?.('lifestyle-habits', responses);
-        }}
-        onDone={(selections) => {
-          setLifestyleHabitsSelections(selections || {});
-          const responses = buildResponsesFromSelections(
-            questionsByRouteId['lifestyle-habits'] || [],
-            selections || {},
-            questionnairePreferences,
-          );
-
-          setActiveSubPage(null);
-          onStepComplete?.('lifestyle-habits', responses);
-        }}
-      />
-    );
-  }
-
-  if (activeSubPage === 'nutrition-log') {
-    return (
-      <EmbeddedNutritionLogPage
-        questions={questionsByRouteId['nutrition-log'] || []}
-        questionnairePreferences={questionnairePreferences}
-        initialSelections={nutritionLogSelections}
-        onBack={() => setActiveSubPage(null)}
-        onDraftSave={(selections) => {
-          const safeSelections = selections || {};
-          const qs = questionsByRouteId['nutrition-log'] || [];
-          const visibleQs = computeQuestionsWithVisibility(qs, {
-            selections: safeSelections,
-            preferences: questionnairePreferences,
-          });
-          const cardsForSave = visibleQs.length > 0 ? toNutritionApiCards(visibleQs) : nutritionCards;
-          const responses = buildNutritionLogResponsesForSave(
-            qs,
-            safeSelections,
-            cardsForSave,
-            questionnairePreferences,
-          );
-
-          onStepDraftSave?.('nutrition-log', responses);
-        }}
-        onDone={(selections) => {
-          setNutritionLogSelections(selections || {});
-          const qs = questionsByRouteId['nutrition-log'] || [];
-          const visibleQs = computeQuestionsWithVisibility(qs, {
-            selections: selections || {},
-            preferences: questionnairePreferences,
-          });
-          const cardsForSave = visibleQs.length > 0 ? toNutritionApiCards(visibleQs) : nutritionCards;
-          const responses = buildNutritionLogResponsesForSave(
-            qs,
-            selections || {},
-            cardsForSave,
-            questionnairePreferences,
-          );
-
-          setActiveSubPage(null);
-          onStepComplete?.('nutrition-log', responses);
-        }}
-      />
-    );
-  }
-
-  if (activeSubPage === 'vitals') {
-    const finishVitalsAndAssessment = async (values) => {
-      const sanitizedVitals = {
-        systolic: normalizeStoredVitalReading(values?.systolic),
-        diastolic: normalizeStoredVitalReading(values?.diastolic),
-      };
-      setVitalsValues(sanitizedVitals);
-      const responses = buildVitalsResponses(visibleQuestionsByRoute.vitals || [], sanitizedVitals);
-
-      setActiveSubPage(null);
-      try {
-        await onStepComplete?.('vitals', responses);
-        await onAssessmentSubmit?.();
-        setQuestionnaireSubmitLocked(true);
-      } catch (error) {
-        console.error('Failed to submit assessment:', error);
-      }
-    };
-
-    return (
-      <EmbeddedVitalsPage
-        questions={visibleQuestionsByRoute.vitals || []}
-        initialValues={vitalsValues}
-        onBack={() => setActiveSubPage(null)}
-        onDone={finishVitalsAndAssessment}
-      />
-    );
-  }
+  const backdropSrc = hubMode === 'section-complete'
+    ? haHubBackdropForVariant(hubVariant)
+    : backgroundAssessmentSvg;
 
   return (
-    <div className="health-assessment-page">
-      <div className="health-assessment-page__header">
-        {isEditMode ? (
-          <button
-            type="button"
-            className="health-assessment-page__back"
-            onClick={onBack}
-            aria-label="Go back"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        ) : (
-          <div className="health-assessment-page__header-spacer" aria-hidden="true" />
-        )}
-        <h1 className="health-assessment-page__title">Health Assessment</h1>
-        <div className="health-assessment-page__header-spacer" aria-hidden="true" />
-      </div>
-
-      <div className="health-assessment-page__timeline-wrap">
-        <div className="health-assessment-page__timeline" role="list" aria-label="Health assessment steps">
-        {!showPill && <div className="health-assessment-page__line-base" />}
-
-        {showPill && focusedIndex > 0 && (
-          <div
-            className="health-assessment-page__line-base health-assessment-page__line-segment"
-            style={{
-              top: 'var(--line-top)',
-              height: `calc(${activeY} - ${activeConnectorHalfHeight} - var(--line-top))`,
-            }}
-          />
-        )}
-
-        {showPill && focusedIndex < 4 && (
-          <div
-            className="health-assessment-page__line-base health-assessment-page__line-segment"
-            style={{
-              top: `calc(${activeY} + ${activeConnectorHalfHeight})`,
-              height: `calc(var(--line-bottom) - (${activeY} + ${activeConnectorHalfHeight}))`,
-            }}
-          />
-        )}
-
-        {effectiveProgress > 0 && (
-          <>
-            {!showPill && (
-              <div
-                className="health-assessment-page__line-glow"
-                style={{ '--line-end-y': lineEndY }}
-              />
-            )}
-
-            {showPill && (
-              <div
-                className="health-assessment-page__line-glow health-assessment-page__line-segment"
-                style={{
-                  top: 'var(--line-top)',
-                  '--line-end-y': `calc(${activeY} - ${activeConnectorHalfHeight})`,
-                }}
-              />
-            )}
-          </>
-        )}
-
-        {!(hideMiddleDotAtActivePill && focusedIndex === 1) && <div className="health-assessment-page__dot-base dot--1" />}
-        {!(hideMiddleDotAtActivePill && focusedIndex === 2) && <div className="health-assessment-page__dot-base dot--2" />}
-        {!(hideMiddleDotAtActivePill && focusedIndex === 3) && <div className="health-assessment-page__dot-base dot--3" />}
-
-        {DOT_LEVELS.map((level) => (
-          isCompleted(level) && !(hideMiddleDotAtActivePill && focusedIndex === level) ? (
-            <div key={level} className={`health-assessment-page__dot-glow dot--${level}`} />
-          ) : null
-        ))}
-
-        {SEGMENT_GLOW_DOT_LEVELS.map((level) => (
-          effectiveProgress >= level + 1 ? (
-            <div key={`segment-glow-${level}`} className={`health-assessment-page__segment-dot-glow seg-dot--${level}`} />
-          ) : null
-        ))}
-
-        {!(hideMiddleDotAtActivePill && focusedIndex === 1) && <div className="health-assessment-page__branch branch--left-1" />}
-        {!(hideMiddleDotAtActivePill && focusedIndex === 2) && <div className="health-assessment-page__branch branch--right-2" />}
-        {!(hideMiddleDotAtActivePill && focusedIndex === 3) && <div className="health-assessment-page__branch branch--left-3" />}
-
-        {isCompleted(1) && !(hideMiddleDotAtActivePill && focusedIndex === 1) && <div className="health-assessment-page__branch-glow branch--left-1" />}
-        {isCompleted(2) && !(hideMiddleDotAtActivePill && focusedIndex === 2) && <div className="health-assessment-page__branch-glow branch--right-2" />}
-        {isCompleted(3) && !(hideMiddleDotAtActivePill && focusedIndex === 3) && <div className="health-assessment-page__branch-glow branch--left-3" />}
-
-        {resolvedSteps.map((step, index) => {
-          const completed = stepShowsCompletedRing(index);
-          const active = index === activeIndex || index === focusedIndex;
-          const isPillVisibleForStep = showPill && focusedIndex === index;
-          if (active) {
-            const activeCircleStyle = {
-              top: '0',
-              left: step.side === 'left'
-                ? 'calc(50% - var(--side-offset))'
-                : step.side === 'right'
-                  ? 'calc(50% + var(--side-offset))'
-                  : '50%',
-            };
-
-            return (
-              <div
-                key={step.id}
-                className="health-assessment-page__active-layer"
-                style={{ top: `var(--y${index})` }}
-              >
-                <button
-                  type="button"
-                  className={`health-assessment-page__circle health-assessment-page__circle--active-glow health-assessment-page__circle--button health-assessment-page__active-circle ${isPillVisibleForStep ? 'is-hidden' : 'is-visible'}`}
-                  style={activeCircleStyle}
-                  onClick={() => onExpandStep?.(index)}
-                  aria-label={`Expand ${step.label}`}
-                >
-                  <img src={step.icon} alt="" aria-hidden="true" className={`health-assessment-page__icon ${step.id === 'family-history' ? 'health-assessment-page__icon--family' : ''}`} />
-                  <span className="health-assessment-page__step-label">{formatTimelineStepLabel(step.label)}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`health-assessment-page__pill health-assessment-page__active-pill ${isPillVisibleForStep ? 'is-visible' : 'is-hidden'}`}
-                  onClick={() => setActiveSubPage(step.id)}
-                  style={getPillPositionStyle()}
-                  aria-label={`Open ${step.label} questionnaire`}
-                >
-                  <div className="health-assessment-page__pill-left">
-                    <img src={step.icon} alt="" aria-hidden="true" className={`health-assessment-page__icon ${step.id === 'family-history' ? 'health-assessment-page__icon--family' : ''}`} />
-                    <span className="health-assessment-page__step-label">{formatTimelineStepLabel(step.label)}</span>
-                  </div>
-
-                  <span className="health-assessment-page__detail-text">{step.detail}</span>
-
-                  <img src={quesArrow} alt="" aria-hidden="true" className="health-assessment-page__arrow" />
-                </button>
-              </div>
-            );
-          }
-
-          const inactiveCircleContent = (
-            <>
-              <img src={step.icon} alt="" aria-hidden="true" className={`health-assessment-page__icon ${step.id === 'family-history' ? 'health-assessment-page__icon--family' : ''}`} />
-              <span className="health-assessment-page__step-label">{formatTimelineStepLabel(step.label)}</span>
-            </>
-          );
-
-          if (canNavigateToTimelineStep(index)) {
-            return (
-              <button
-                key={step.id}
-                type="button"
-                role="listitem"
-                className={`health-assessment-page__circle ${completed ? 'health-assessment-page__circle--completed' : ''} health-assessment-page__circle--button`}
-                style={getCirclePositionStyle(step.side, index)}
-                onClick={() => onExpandStep?.(index)}
-                aria-label={`Open ${step.label} questionnaire`}
-              >
-                {inactiveCircleContent}
-              </button>
-            );
-          }
-
-          return (
-            <div
-              key={step.id}
-              role="listitem"
-              className="health-assessment-page__circle"
-              style={getCirclePositionStyle(step.side, index)}
+    <PageBackdrop mobileBackgroundSrc={backdropSrc}>
+      <div className="flex h-full min-w-0 flex-col">
+        {(hubMode === 'intro' || hubMode === 'section-complete' || canOpenAllSteps || questionnaireSubmitLocked) ? (
+          <div className="absolute left-[16px] top-[52px] z-10">
+            <button
+              type="button"
+              onClick={onBack}
+              className="flex size-8 items-center justify-start text-white"
+              aria-label="Go back"
             >
-              {inactiveCircleContent}
-            </div>
-          );
-        })}
-        </div>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M19 12H5M5 12L12 19M5 12L12 5"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+        ) : null}
+
+        {hubMode === 'intro' ? (
+          <HealthAssessmentStep
+            categories={hubCategories}
+            completedCategoryIds={completedCategoryIds}
+            isStarting={isStartingAssessment}
+            onSelectCategory={handleSelectHubCategory}
+          />
+        ) : (
+          <SectionCompleteHub
+            variant={hubVariant}
+            categories={hubCategories}
+            completedCategoryIds={completedCategoryIds}
+            isLoadingCategoryId={loadingCategoryId}
+            isContinuing={isSubmittingFinal}
+            canSelectCategory={(category) => {
+              if (canOpenAllSteps || questionnaireSubmitLocked) {
+                return true;
+              }
+              const routeId = category?.routeId
+                || hubCategories.find((item) => Number(item.category_id) === Number(category?.category_id))?.routeId;
+              if (!routeId || (isB2b && routeId === 'vitals')) {
+                return false;
+              }
+              if (isRouteCompleted(routeId)) {
+                return true;
+              }
+              const draftBatch = initialResponsesByRoute[routeId];
+              if (Array.isArray(draftBatch) && draftBatch.length > 0) {
+                return true;
+              }
+              const status = String(stepRouteStatusByRouteId[routeId] || '').toLowerCase();
+              if (status === 'in_progress') {
+                return true;
+              }
+              return routeId === firstIncompleteRouteId;
+            }}
+            onSelectCategory={handleSelectHubCategory}
+            onContinue={handleFinalContinue}
+          />
+        )}
       </div>
-    </div>
+    </PageBackdrop>
   );
 };
+
 
 export {
   EmbeddedAnthropometryPage,
@@ -5340,6 +5605,7 @@ export {
   buildAnthropometryResponses,
   buildSelectionStateFromResponses,
   buildResponsesFromSelections,
+  coerceResponsesToOptionKeys,
   buildVitalsInitialValuesFromResponses,
   buildVitalsResponses,
   buildNutritionLogResponsesForSave,

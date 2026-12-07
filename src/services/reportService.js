@@ -56,6 +56,25 @@ const extractArray = (payload) => {
   return [];
 };
 
+/** Package codes from `/assessments/me` that must never win as “latest”. */
+const IGNORED_ASSESSMENTS_ME_PACKAGE_CODES = new Set(['VIFC']);
+
+const getPackageCodeFromAssessmentRow = (row) => String(
+  row?.package_code
+  || row?.packageCode
+  || row?.assessment?.package_code
+  || row?.assessment?.packageCode
+  || '',
+).trim().toUpperCase().replace(/\s+/g, '_');
+
+const isIgnoredAssessmentsMePackageRow = (row) => (
+  IGNORED_ASSESSMENTS_ME_PACKAGE_CODES.has(getPackageCodeFromAssessmentRow(row))
+);
+
+const withoutIgnoredAssessmentsMeRows = (rows) => (
+  (Array.isArray(rows) ? rows : []).filter((row) => !isIgnoredAssessmentsMePackageRow(row))
+);
+
 const toTimestamp = (value) => {
   const timestamp = new Date(value || 0).getTime();
   return Number.isFinite(timestamp) ? timestamp : 0;
@@ -75,8 +94,19 @@ const extractAssessmentIdFromRow = (row) => {
     || null;
 };
 
+/** Instance id for `/reports/{id}/health-span-index` — never the package/assessment_id. */
+const extractAssessmentInstanceIdFromRow = (row) => {
+  if (!row || typeof row !== 'object') return null;
+
+  return row.assessment_instance_id
+    || row.assessment?.assessment_instance_id
+    || row.assessment_instance?.assessment_instance_id
+    || row.assessment_instance?.id
+    || extractAssessmentIdFromRow(row);
+};
+
 const getSortedAssessmentIds = (assessments) => {
-  const rows = Array.isArray(assessments) ? assessments : [];
+  const rows = withoutIgnoredAssessmentsMeRows(assessments);
 
   const sorted = [...rows].sort((a, b) => {
     const aTime = Math.max(
@@ -107,7 +137,7 @@ const getSortedAssessmentIds = (assessments) => {
 };
 
 const sortAssessmentRowsLatestFirst = (rows) => {
-  const list = Array.isArray(rows) ? rows : [];
+  const list = withoutIgnoredAssessmentsMeRows(rows);
   return [...list].sort((a, b) => {
     const aTime = Math.max(
       toTimestamp(a?.assigned_at),
@@ -177,6 +207,11 @@ const normalizedAssessmentFamily = (row) => {
     .toUpperCase()
     .replace(/\s+/g, '_');
 
+  // Never treat VIFC (or other ignored codes) as FitPrint / Essentials / Pro.
+  if (IGNORED_ASSESSMENTS_ME_PACKAGE_CODES.has(packageCode)) {
+    return '';
+  }
+
   if (
     packageCode === 'MY_FITNESS_PRINT'
     || packageCode.includes('FITPRINT')
@@ -194,9 +229,17 @@ const normalizedAssessmentFamily = (row) => {
     return 'fitprint';
   }
 
+  // Family key stays `basic_or_pro`; Essentials replaced Basic (Basic kept for legacy rows).
   if (
-    text.includes('basic')
+    (packageCode.includes('METSIGHTS') && (
+      packageCode.includes('PRO')
+      || packageCode.includes('ESSENTIALS')
+      || packageCode.includes('BASIC')
+    ))
+    || text.includes('essentials')
+    || text.includes('basic')
     || text.includes('pro')
+    || text.includes('metsights_essentials')
     || text.includes('metsights_basic')
     || text.includes('metsights_pro')
     || text === '1'
@@ -209,6 +252,25 @@ const normalizedAssessmentFamily = (row) => {
 
   return '';
 };
+
+const normalizeAssessmentDisplayName = (value) => (
+  String(value || '').trim().replace(/\s+/g, ' ').toLowerCase()
+);
+
+const getAssessmentDisplayName = (row) => String(
+  row?.package_display_name
+  || row?.assessment?.package_display_name
+  || row?.package?.package_display_name
+  || row?.package?.display_name
+  || row?.display_name
+  || row?.assessment?.display_name
+  || '',
+).trim();
+
+/** Health Span Index only uses the package whose display name is "FitPrint Full". */
+const isFitprintFullDisplayNameRow = (row) => (
+  normalizeAssessmentDisplayName(getAssessmentDisplayName(row)) === 'fitprint full'
+);
 
 const normalizeHealthSpanScores = (payload) => {
   const root = payload && typeof payload === 'object'
@@ -306,7 +368,9 @@ const fetchMyAssessmentsPageCached = async (ttlMs = 45000, query = DEFAULT_ASSES
 
 /** Cached GET /assessments/me rows (default page 1, limit 50). Warms the same cache as `getLatestAssessmentIdsCached`. */
 export const peekMyAssessmentsRowsCached = async (ttlMs = 45000) => {
-  return extractArray(await fetchMyAssessmentsPageCached(ttlMs, DEFAULT_ASSESSMENTS_ME_QUERY));
+  return withoutIgnoredAssessmentsMeRows(
+    extractArray(await fetchMyAssessmentsPageCached(ttlMs, DEFAULT_ASSESSMENTS_ME_QUERY)),
+  );
 };
 
 /**
@@ -326,40 +390,92 @@ export const getLatestMetsightsBasicOrProAssessmentIdCached = async (ttlMs = 450
   return id;
 };
 
+/**
+ * Unique Metsights Basic/Pro assessments from `/assessments/me`, newest first.
+ * Used by Profile → Reports to list every assessment that may have PDFs.
+ */
+export const listMetsightsBasicOrProAssessmentsCached = async (ttlMs = 45000) => {
+  const rows = sortAssessmentRowsLatestFirst(await peekMyAssessmentsRowsCached(ttlMs));
+  const seenIds = new Set();
+  const items = [];
+
+  rows.forEach((row) => {
+    if (normalizedAssessmentFamily(row) !== 'basic_or_pro') {
+      return;
+    }
+    const assessmentId = Number(extractAssessmentIdFromRow(row));
+    if (!Number.isFinite(assessmentId) || assessmentId <= 0 || seenIds.has(assessmentId)) {
+      return;
+    }
+    seenIds.add(assessmentId);
+    items.push({ assessmentId, row });
+  });
+
+  return items;
+};
+
 export const getLatestAssessmentIdsCached = async (ttlMs = 45000) => {
   const response = await fetchMyAssessmentsPageCached(ttlMs, DEFAULT_ASSESSMENTS_ME_QUERY);
   return getSortedAssessmentIds(extractArray(response));
 };
 
+/**
+ * Report endpoints should prefer finished Basic/Pro cycles over FitPrint and over
+ * the newest open reassessment instance (which often returns metabolic_age 0 / empty risk).
+ */
+const orderAssessmentIdsForReports = (rows, preferredId = null) => {
+  const sorted = sortAssessmentRowsLatestFirst(Array.isArray(rows) ? rows : []);
+  const completedBasicPro = [];
+  const incompleteBasicPro = [];
+  const completedOther = [];
+  const incompleteOther = [];
+  const seen = new Set();
+
+  sorted.forEach((row) => {
+    const id = Number(extractAssessmentIdFromRow(row));
+    if (!Number.isFinite(id) || id <= 0 || seen.has(id)) {
+      return;
+    }
+    seen.add(id);
+    const isBasicPro = normalizedAssessmentFamily(row) === 'basic_or_pro';
+    const incomplete = isActiveIncompleteAssessmentRow(row);
+    if (isBasicPro && !incomplete) {
+      completedBasicPro.push(id);
+    } else if (isBasicPro) {
+      incompleteBasicPro.push(id);
+    } else if (!incomplete) {
+      completedOther.push(id);
+    } else {
+      incompleteOther.push(id);
+    }
+  });
+
+  const ordered = [
+    ...completedBasicPro,
+    ...incompleteBasicPro,
+    ...completedOther,
+    ...incompleteOther,
+  ];
+  const preferred = Number(preferredId);
+  // Sticky id only when it still points at a completed Basic/Pro report.
+  if (Number.isFinite(preferred) && preferred > 0 && completedBasicPro.includes(preferred)) {
+    return [preferred, ...ordered.filter((id) => id !== preferred)];
+  }
+  return ordered;
+};
+
 export const fetchLatestAssessmentReport = async (buildPath, ttlMs = 45000) => {
   const tried = new Set();
   const likelyAssessmentId = readStoredLatestAssessmentId();
-
-  // If we try a stored assessment id first, warm `/assessments/me` in parallel so a stale id
-  // does not pay sequential latency before falling back to the sorted list.
-  const assessmentsListPromise = likelyAssessmentId
-    ? getLatestAssessmentIdsCached(ttlMs).catch(() => [])
-    : null;
-
-  if (likelyAssessmentId) {
-    try {
-      const response = await authorizedGetCached(buildPath(likelyAssessmentId), ttlMs);
-      writeStoredLatestAssessmentId(likelyAssessmentId);
-      return { assessmentId: likelyAssessmentId, response };
-    } catch {
-      tried.add(likelyAssessmentId);
-    }
-  }
-
-  const assessmentIds = assessmentsListPromise != null
-    ? await assessmentsListPromise
-    : await getLatestAssessmentIdsCached(ttlMs);
+  const rows = await peekMyAssessmentsRowsCached(ttlMs);
+  const orderedIds = orderAssessmentIdsForReports(rows, likelyAssessmentId);
   let lastError = null;
 
-  for (const assessmentId of assessmentIds) {
+  for (const assessmentId of orderedIds) {
     if (tried.has(assessmentId)) {
       continue;
     }
+    tried.add(assessmentId);
 
     try {
       const response = await authorizedGetCached(buildPath(assessmentId), ttlMs);
@@ -374,39 +490,54 @@ export const fetchLatestAssessmentReport = async (buildPath, ttlMs = 45000) => {
 };
 
 /**
- * Resolves latest Basic/Pro and matching FitPrint (same engagement) from /assessments/me rows.
+ * Resolves latest FitPrint Full and matching Basic/Pro (same engagement) from /assessments/me.
  * Used for Health Span Index gating without calling the report endpoint.
  */
 export const resolveHealthSpanIndexSourcesFromRows = (rawRows) => {
   const rows = sortAssessmentRowsLatestFirst(Array.isArray(rawRows) ? rawRows : []);
+  const latestFitprintFull = rows.find((row) => isFitprintFullDisplayNameRow(row)) || null;
 
-  const latestBasicOrPro = rows.find((row) => normalizedAssessmentFamily(row) === 'basic_or_pro') || null;
-  if (!latestBasicOrPro) {
-    return { status: 'no_basic_or_pro', rows };
+  if (!latestFitprintFull) {
+    const latestBasicOrPro = rows.find((row) => normalizedAssessmentFamily(row) === 'basic_or_pro') || null;
+    if (!latestBasicOrPro) {
+      return { status: 'no_basic_or_pro', rows };
+    }
+
+    const basicOrProAssessmentId = Number(extractAssessmentInstanceIdFromRow(latestBasicOrPro));
+    if (!Number.isFinite(basicOrProAssessmentId) || basicOrProAssessmentId <= 0) {
+      return { status: 'invalid_basic_or_pro', rows };
+    }
+
+    const engagementId = String(extractEngagementIdFromRow(latestBasicOrPro) || '').trim();
+    if (!engagementId) {
+      return { status: 'missing_engagement', rows, basicOrProAssessmentId };
+    }
+
+    return { status: 'missing_fitprint', rows, basicOrProAssessmentId, engagementId };
   }
 
-  const basicOrProAssessmentId = Number(extractAssessmentIdFromRow(latestBasicOrPro));
-  if (!Number.isFinite(basicOrProAssessmentId) || basicOrProAssessmentId <= 0) {
-    return { status: 'invalid_basic_or_pro', rows };
-  }
-
-  const basicOrProEngagementId = String(extractEngagementIdFromRow(latestBasicOrPro) || '').trim();
-  if (!basicOrProEngagementId) {
-    return { status: 'missing_engagement', rows, basicOrProAssessmentId };
-  }
-
-  const latestMatchingFitprint = rows.find((row) => (
-    normalizedAssessmentFamily(row) === 'fitprint'
-      && String(extractEngagementIdFromRow(row) || '').trim() === basicOrProEngagementId
-  )) || null;
-
-  if (!latestMatchingFitprint) {
-    return { status: 'missing_fitprint', rows, basicOrProAssessmentId, engagementId: basicOrProEngagementId };
-  }
-
-  const fitprintAssessmentId = Number(extractAssessmentIdFromRow(latestMatchingFitprint));
+  const fitprintAssessmentId = Number(extractAssessmentInstanceIdFromRow(latestFitprintFull));
   if (!Number.isFinite(fitprintAssessmentId) || fitprintAssessmentId <= 0) {
     return { status: 'invalid_fitprint', rows };
+  }
+
+  const engagementId = String(extractEngagementIdFromRow(latestFitprintFull) || '').trim();
+  if (!engagementId) {
+    return { status: 'missing_engagement', rows, fitprintAssessmentId };
+  }
+
+  const latestMatchingBasicOrPro = rows.find((row) => (
+    normalizedAssessmentFamily(row) === 'basic_or_pro'
+    && String(extractEngagementIdFromRow(row) || '').trim() === engagementId
+  )) || null;
+
+  if (!latestMatchingBasicOrPro) {
+    return { status: 'no_basic_or_pro', rows, fitprintAssessmentId, engagementId };
+  }
+
+  const basicOrProAssessmentId = Number(extractAssessmentInstanceIdFromRow(latestMatchingBasicOrPro));
+  if (!Number.isFinite(basicOrProAssessmentId) || basicOrProAssessmentId <= 0) {
+    return { status: 'invalid_basic_or_pro', rows };
   }
 
   return {
@@ -414,11 +545,70 @@ export const resolveHealthSpanIndexSourcesFromRows = (rawRows) => {
     rows,
     fitprintAssessmentId,
     basicOrProAssessmentId,
-    engagementId: basicOrProEngagementId,
-    latestMatchingFitprint,
-    latestBasicOrPro,
+    engagementId,
+    latestMatchingFitprint: latestFitprintFull,
+    latestBasicOrPro: latestMatchingBasicOrPro,
   };
 };
+
+/**
+ * FitPrint Full + matching Basic/Pro pairs from /assessments/me, newest FitPrint Full first.
+ * Other assessment types are ignored for Health Span Index.
+ */
+export const listHealthSpanIndexPairsFromRows = (rawRows) => {
+  const rows = sortAssessmentRowsLatestFirst(Array.isArray(rawRows) ? rawRows : []);
+  const pairs = [];
+  const seenFitprintIds = new Set();
+
+  rows.forEach((row) => {
+    if (!isFitprintFullDisplayNameRow(row)) {
+      return;
+    }
+
+    const fitprintAssessmentId = Number(extractAssessmentInstanceIdFromRow(row));
+    if (!Number.isFinite(fitprintAssessmentId) || fitprintAssessmentId <= 0) {
+      return;
+    }
+    if (seenFitprintIds.has(fitprintAssessmentId)) {
+      return;
+    }
+    seenFitprintIds.add(fitprintAssessmentId);
+
+    const engagementId = String(extractEngagementIdFromRow(row) || '').trim();
+    if (!engagementId) {
+      return;
+    }
+
+    const matchingBasicOrPro = rows.find((candidate) => (
+      normalizedAssessmentFamily(candidate) === 'basic_or_pro'
+      && String(extractEngagementIdFromRow(candidate) || '').trim() === engagementId
+    )) || null;
+    if (!matchingBasicOrPro) {
+      return;
+    }
+
+    const basicOrProAssessmentId = Number(extractAssessmentInstanceIdFromRow(matchingBasicOrPro));
+    if (!Number.isFinite(basicOrProAssessmentId) || basicOrProAssessmentId <= 0) {
+      return;
+    }
+
+    pairs.push({
+      engagementId,
+      basicOrProAssessmentId,
+      fitprintAssessmentId,
+      basicOrProRow: matchingBasicOrPro,
+      fitprintRow: row,
+    });
+  });
+
+  return pairs;
+};
+
+const sortHealthSpanPairsLatestFirst = (pairs) => (
+  [...(Array.isArray(pairs) ? pairs : [])].sort(
+    (a, b) => Number(b.fitprintAssessmentId || 0) - Number(a.fitprintAssessmentId || 0),
+  )
+);
 
 export const getHealthSpanIndexSourceStatus = async ({ ttlMs = 45000 } = {}) => {
   try {
@@ -452,18 +642,11 @@ export const fetchHealthSpanIndexForPair = async ({
     include_details: Boolean(includeDetails),
   };
 
-  let reportResponse;
-  try {
-    reportResponse = await authorizedRequest(
-      `/reports/${fitprintId}/health-span-index`,
-      { method: 'POST', payload },
-    );
-  } catch (primaryError) {
-    reportResponse = await authorizedRequest(
-      `/reports/${basicProId}/health-span-index`,
-      { method: 'POST', payload },
-    );
-  }
+  // URL is always the FitPrint Full instance id — never Basic/Pro or other packages.
+  const reportResponse = await authorizedRequest(
+    `/reports/${fitprintId}/health-span-index`,
+    { method: 'POST', payload },
+  );
 
   return {
     fitprintAssessmentId: fitprintId,
@@ -483,96 +666,74 @@ export const fetchLatestHealthSpanIndex = async ({
   console.log(`${debugPrefix} assessments loaded`, {
     total: rows.length,
     topRows: rows.slice(0, 5).map((row) => ({
-      assessment_instance_id: extractAssessmentIdFromRow(row),
+      assessment_instance_id: extractAssessmentInstanceIdFromRow(row),
       package_code: row?.package_code || row?.assessment?.package_code || null,
-      package_display_name: row?.package_display_name || row?.assessment?.package_display_name || null,
-      assessment_type_code: row?.assessment_type_code || row?.assessment?.assessment_type_code || null,
+      package_display_name: getAssessmentDisplayName(row) || null,
+      is_fitprint_full: isFitprintFullDisplayNameRow(row),
       engagement_id: extractEngagementIdFromRow(row),
       family: normalizedAssessmentFamily(row),
     })),
   });
 
-  const resolved = resolveHealthSpanIndexSourcesFromRows(rows);
-  if (resolved.status === 'no_basic_or_pro') {
-    console.warn(`${debugPrefix} latest Basic/Pro not found`);
-    throw new Error('No Basic/Pro assessment available for Health Span Index.');
-  }
-  if (resolved.status === 'invalid_basic_or_pro') {
-    throw new Error('Invalid Basic/Pro assessment id for Health Span Index.');
-  }
-  if (resolved.status === 'missing_engagement') {
-    console.warn(`${debugPrefix} latest Basic/Pro missing engagement`, {
-      assessment_instance_id: resolved.basicOrProAssessmentId,
+  const pairs = sortHealthSpanPairsLatestFirst(listHealthSpanIndexPairsFromRows(rows));
+  if (pairs.length === 0) {
+    console.warn(`${debugPrefix} FitPrint Full not found`, {
+      candidates: rows.slice(0, 10).map((row) => ({
+        assessment_instance_id: extractAssessmentInstanceIdFromRow(row),
+        package_display_name: getAssessmentDisplayName(row) || null,
+        package_code: row?.package_code || null,
+      })),
     });
-    throw new Error('Missing engagement id on latest Basic/Pro assessment.');
+    throw new Error('No FitPrint Full assessment found for Health Span Index.');
   }
-  if (resolved.status === 'missing_fitprint') {
-    console.warn(`${debugPrefix} matching Fitprint not found`, {
-      required_engagement_id: resolved.engagementId,
-      fitprintCandidates: rows
-        .filter((row) => normalizedAssessmentFamily(row) === 'fitprint')
-        .slice(0, 10)
-        .map((row) => ({
-          assessment_instance_id: extractAssessmentIdFromRow(row),
-          engagement_id: extractEngagementIdFromRow(row),
-          package_code: row?.package_code || null,
-          package_display_name: row?.package_display_name || null,
-          assessment_type_code: row?.assessment_type_code || null,
-        })),
+
+  let lastError = null;
+  for (const pair of pairs) {
+    console.log(`${debugPrefix} requesting report`, {
+      path: `/reports/${pair.fitprintAssessmentId}/health-span-index`,
+      fitprintAssessmentId: pair.fitprintAssessmentId,
+      basicOrProAssessmentId: pair.basicOrProAssessmentId,
+      engagement_id: pair.engagementId,
+      package_display_name: getAssessmentDisplayName(pair.fitprintRow),
     });
-    throw new Error('No Fitprint assessment found for latest Basic/Pro engagement.');
+
+    try {
+      const result = await fetchHealthSpanIndexForPair({
+        fitprintAssessmentId: pair.fitprintAssessmentId,
+        basicOrProAssessmentId: pair.basicOrProAssessmentId,
+        includeDetails,
+      });
+
+      if (!result?.scores) {
+        console.log(`${debugPrefix} no report on this FitPrint Full, trying previous`, {
+          fitprintAssessmentId: pair.fitprintAssessmentId,
+        });
+        continue;
+      }
+
+      console.log(`${debugPrefix} report response`, {
+        includeDetails: Boolean(includeDetails),
+        scores: result.scores,
+        hasFitness: Boolean(result.response?.data?.fitness),
+        hasNutrition: Boolean(result.response?.data?.nutrition),
+        hasLifestyle: Boolean(result.response?.data?.lifestyle),
+        engagement_id: pair.engagementId,
+      });
+
+      return {
+        ...result,
+        engagementId: pair.engagementId,
+      };
+    } catch (error) {
+      lastError = error;
+      console.warn(`${debugPrefix} FitPrint Full report failed, trying previous`, {
+        fitprintAssessmentId: pair.fitprintAssessmentId,
+        message: error?.message || String(error),
+      });
+    }
   }
-  if (resolved.status === 'invalid_fitprint') {
-    throw new Error('Invalid Fitprint assessment id for Health Span Index.');
-  }
 
-  const {
-    fitprintAssessmentId,
-    basicOrProAssessmentId,
-    engagementId: basicOrProEngagementId,
-    latestMatchingFitprint,
-    latestBasicOrPro,
-  } = resolved;
-
-  console.log(`${debugPrefix} latest Basic/Pro selected`, {
-    assessment_instance_id: basicOrProAssessmentId,
-    engagement_id: basicOrProEngagementId,
-    package_code: latestBasicOrPro?.package_code || null,
-    package_display_name: latestBasicOrPro?.package_display_name || null,
-    assessment_type_code: latestBasicOrPro?.assessment_type_code || null,
-  });
-  console.log(`${debugPrefix} matching Fitprint selected`, {
-    assessment_instance_id: fitprintAssessmentId,
-    engagement_id: basicOrProEngagementId,
-    package_code: latestMatchingFitprint?.package_code || null,
-    package_display_name: latestMatchingFitprint?.package_display_name || null,
-    assessment_type_code: latestMatchingFitprint?.assessment_type_code || null,
-  });
-
-  console.log(`${debugPrefix} requesting report`, {
-    path: `/reports/${fitprintAssessmentId}/health-span-index`,
-    fitprintAssessmentId,
-    basicOrProAssessmentId,
-  });
-
-  const result = await fetchHealthSpanIndexForPair({
-    fitprintAssessmentId,
-    basicOrProAssessmentId,
-    includeDetails,
-  });
-
-  console.log(`${debugPrefix} report response`, {
-    includeDetails: Boolean(includeDetails),
-    scores: result.scores,
-    hasFitness: Boolean(result.response?.data?.fitness),
-    hasNutrition: Boolean(result.response?.data?.nutrition),
-    hasLifestyle: Boolean(result.response?.data?.lifestyle),
-  });
-
-  return {
-    ...result,
-    engagementId: basicOrProEngagementId,
-  };
+  throw lastError || new Error('No Health Span Index report available.');
 };
 
 /** Assessment instance id last used successfully for overview / report fetches. */
@@ -596,6 +757,12 @@ const normalizePackageCodeFromRow = (row) => String(
 const isMetsightsProRow = (row) => {
   const code = normalizePackageCodeFromRow(row);
   return code.includes('METSIGHTS') && code.includes('PRO');
+};
+
+/** Essentials replaced Basic — same role as Pro when Pro is absent. */
+const isMetsightsEssentialsRow = (row) => {
+  const code = normalizePackageCodeFromRow(row);
+  return code.includes('METSIGHTS') && code.includes('ESSENTIALS');
 };
 
 const isFitprintFullRow = (row) => {
@@ -630,12 +797,13 @@ const rowsOnEngagement = (rows, engagementId) => {
 
 /**
  * Metsights POST /assessments/{id}/submit instance ids from `/assessments/me`:
- * Pro (or Basic fallback) for the 3 core categories; FitPrint Full for fitness-parameters.
+ * Pro (or Essentials fallback; Basic legacy) for the 3 core categories; FitPrint Full for fitness-parameters.
  */
 export const resolveMetsightsSubmitInstanceIdsFromRows = (rawRows) => {
   const rows = sortAssessmentRowsLatestFirst(Array.isArray(rawRows) ? rawRows : []);
 
   const anchorRow = rows.find((row) => isMetsightsProRow(row))
+    || rows.find((row) => isMetsightsEssentialsRow(row))
     || rows.find((row) => normalizedAssessmentFamily(row) === 'basic_or_pro')
     || null;
 
@@ -651,6 +819,7 @@ export const resolveMetsightsSubmitInstanceIdsFromRows = (rawRows) => {
   const onEngagement = rowsOnEngagement(rows, engagementId);
 
   const proRow = onEngagement.find((row) => isMetsightsProRow(row))
+    || onEngagement.find((row) => isMetsightsEssentialsRow(row))
     || onEngagement.find((row) => normalizedAssessmentFamily(row) === 'basic_or_pro')
     || anchorRow;
 
@@ -899,10 +1068,13 @@ const resolvePriorReportEngagementId = (rows, latestEngagementId) => {
 
 /**
  * User has an older report visible but a newer Basic/Pro + FitPrint cycle still needs questionnaire.
+ * When /assessments/me only lists the new open cycle (prior engagement missing) but home already
+ * shows stable overview/report data, still prompt so Update Health Assessment can appear.
  */
 export const resolveReassessmentPromptFromRows = (rawRows, {
   reportAssessmentId = null,
   reportEngagementId: explicitReportEngagementId = null,
+  hasStableOverviewData = false,
 } = {}) => {
   const rows = sortAssessmentRowsLatestFirst(Array.isArray(rawRows) ? rawRows : []);
 
@@ -926,6 +1098,11 @@ export const resolveReassessmentPromptFromRows = (rawRows, {
     return { shouldPrompt: false };
   }
 
+  const hasOpenAssessmentOnLatestEngagement = rows.some((row) => (
+    String(extractEngagementIdFromRow(row) || '').trim() === latestEngagementId
+    && isActiveIncompleteAssessmentRow(row)
+  ));
+
   const reportId = Number(reportAssessmentId);
   let reportEngagementId = String(explicitReportEngagementId || '').trim();
 
@@ -933,33 +1110,49 @@ export const resolveReassessmentPromptFromRows = (rawRows, {
     reportEngagementId = resolveEngagementIdFromAssessmentId(rows, reportId);
   }
 
+  const reportRow = Number.isFinite(reportId) && reportId > 0
+    ? rows.find((row) => Number(extractAssessmentIdFromRow(row)) === reportId)
+    : null;
+
+  const priorReportEngagementId = resolvePriorReportEngagementId(rows, latestEngagementId);
+
+  // latestAssessmentId / overview anchors often track the newest open cycle, not the
+  // prior completed report. Prefer a previous engagement for reassessment prompting.
   if (!reportEngagementId) {
-    reportEngagementId = resolvePriorReportEngagementId(rows, latestEngagementId);
+    reportEngagementId = priorReportEngagementId;
+  } else if (reportEngagementId === latestEngagementId && priorReportEngagementId) {
+    const reportIsDistinctCompletedInstance = Number.isFinite(reportId)
+      && reportId > 0
+      && reportId !== latestBasicProAssessmentId
+      && reportRow
+      && !isActiveIncompleteAssessmentRow(reportRow);
+    if (!reportIsDistinctCompletedInstance) {
+      reportEngagementId = priorReportEngagementId;
+    }
   }
 
-  if (!reportEngagementId) {
-    return { shouldPrompt: false };
-  }
-
-  const isDifferentEngagement = reportEngagementId !== latestEngagementId;
-  const isNewInstanceSameEngagement = !isDifferentEngagement
+  const isDifferentEngagement = Boolean(reportEngagementId)
+    && reportEngagementId !== latestEngagementId;
+  const isNewInstanceSameEngagement = Boolean(reportEngagementId)
+    && !isDifferentEngagement
     && Number.isFinite(reportId) && reportId > 0
     && reportId !== latestBasicProAssessmentId;
 
-  if (!isDifferentEngagement && !isNewInstanceSameEngagement) {
+  // Returning user with reports on home + open new cycle, but /assessments/me has no
+  // older engagement (anchor points at the same incomplete Essentials/Pro instance).
+  const overviewOpenCycleWithoutPrior = hasStableOverviewData
+    && hasOpenAssessmentOnLatestEngagement
+    && !priorReportEngagementId;
+
+  if (!isDifferentEngagement && !isNewInstanceSameEngagement && !overviewOpenCycleWithoutPrior) {
     return { shouldPrompt: false };
   }
-
-  const hasOpenAssessmentOnLatestEngagement = rows.some((row) => (
-    String(extractEngagementIdFromRow(row) || '').trim() === latestEngagementId
-    && isActiveIncompleteAssessmentRow(row)
-  ));
 
   return {
     shouldPrompt: true,
     latestEngagementId,
     latestBasicProAssessmentId,
-    reportEngagementId,
+    reportEngagementId: reportEngagementId || latestEngagementId,
     reportAssessmentId: Number.isFinite(reportId) && reportId > 0 ? reportId : null,
     hasOpenAssessmentOnLatestEngagement,
   };
@@ -970,7 +1163,7 @@ export const clearReportRequestCache = () => {
   inFlightStore.clear();
 };
 
-/** GET /reports/trends — historical values for a blood parameter or disease risk. */
+/** GET /reports/trends — historical values for a disease risk (or a single blood parameter). */
 export const fetchReportTrends = async ({
   bloodParameter = null,
   disease = null,
@@ -991,4 +1184,17 @@ export const fetchReportTrends = async ({
   }
 
   return authorizedGetCached('/reports/trends', ttlMs, query);
+};
+
+/** GET /reports/trends/blood-parameters — every blood-parameter reading across engagements. */
+export const fetchBloodParameterTrends = async ({ ttlMs = 60000 } = {}) => {
+  return authorizedGetCached('/reports/trends/blood-parameters', ttlMs);
+};
+
+/**
+ * GET /reports/trends/blood-parameters/grouped —
+ * one item per test date with test_groups[]; same groups/params appear across dates for trends.
+ */
+export const fetchBloodParameterTrendsGrouped = async ({ ttlMs = 60000 } = {}) => {
+  return authorizedGetCached('/reports/trends/blood-parameters/grouped', ttlMs);
 };

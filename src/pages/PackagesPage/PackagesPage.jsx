@@ -42,7 +42,6 @@ import {
   setPackageOnboardingEligible,
 } from '../../utils/packageRecommendationStorage';
 import { mapDiagnosticPackageToCard } from '../../utils/diagnosticPackageCardMapper';
-import { preloadPackageCardImages } from '../../utils/packagesImagePreload';
 import {
   PackageFaceCardMetrics,
   PackageFaceCardPricing,
@@ -333,6 +332,12 @@ const SearchIcon = ({ stroke = 'white' }) => (
   </svg>
 );
 
+const CustomPackageIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M8 3.333V12.667M3.333 8H12.667" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 const normalizeBadgeToken = (value) => String(value || '').trim().toLowerCase();
 
 const getInitialPackageCardsFromCache = () => {
@@ -361,6 +366,7 @@ const PackagesPage = ({
   onOpenCreateCustomPackage,
   onNavigateToDoctors,
   onNavigateToSuperClub,
+  onOpenCura,
   customPackageCard,
 }) => {
   const [activeFilterKey, setActiveFilterKey] = useState('all');
@@ -375,10 +381,6 @@ const PackagesPage = ({
   const [onboardingResult, setOnboardingResult] = useState(null);
   const contentScrollRef = useRef(null);
   const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  useEffect(() => {
-    void preloadPackageCardImages();
-  }, []);
 
   useEffect(() => {
     if (showPackageOnboarding) {
@@ -740,6 +742,11 @@ const PackagesPage = ({
 
     if (itemId === 'super-club' && onNavigateToSuperClub) {
       onNavigateToSuperClub();
+      return;
+    }
+
+    if (itemId === 'cura' && onOpenCura) {
+      onOpenCura();
     }
   };
 
@@ -800,7 +807,7 @@ const PackagesPage = ({
           />
         </div>
 
-        {/* <section className="packages-page__custom-row" aria-label="Package search and custom package">
+        <section className="packages-page__custom-row" aria-label="Create custom package">
           <button
             type="button"
             className="packages-page__custom-btn"
@@ -815,7 +822,7 @@ const PackagesPage = ({
             <span>Create Custom Package</span>
             <CustomPackageIcon />
           </button>
-        </section> */}
+        </section>
 
         <section className="packages-page__filters" aria-label="Package filters">
           {filterChips.map((filter) => {
